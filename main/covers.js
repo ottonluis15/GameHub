@@ -39,7 +39,7 @@ function createCovers(dir, getKey) {
   const json = (url, options) => request(url, options, r => r.json());
   async function download(url) {
     const parsed = new URL(url);
-    if (parsed.protocol !== "https:" || parsed.username || parsed.password) throw Error("Informe uma URL HTTPS.");
+    if (!["http:", "https:"].includes(parsed.protocol) || parsed.username || parsed.password) throw Error("Informe uma URL HTTP ou HTTPS.");
     const bytes = await request(url, {}, async r => {
       if (Number(r.headers.get("content-length")) > bytesLimit) throw Error("Capa muito grande.");
       const chunks = [];
@@ -66,13 +66,13 @@ function createCovers(dir, getKey) {
     } finally { await fs.rm(tmp, { force: true }).catch(() => {}); }
     return relative;
   }
-  async function search(title, excluded = [], steamId) {
+  async function search(title, excluded = [], steamId, portable = false) {
     const term = normalizeTitle(title) || title;
     async function tryImages(urls) {
       for (const url of urls) {
         try {
           const local = await download(url);
-          if (!excluded.includes(local)) return local;
+          if (!excluded.includes(local)) return portable ? { cover: url, coverLocal: local } : local;
         } catch {}
       }
     }
@@ -110,6 +110,22 @@ function createCovers(dir, getKey) {
     }
     return "";
   }
-  return { search, download };
+  const images = new Map();
+  async function cachedRemote(url) {
+    const index = path.join(dir,"cache","images");
+    const name = createHash("sha256").update(url).digest("hex");
+    await fs.mkdir(index,{recursive:true});
+    const files = require("./jsonFiles").jsonFiles(index);
+    const local = await files.read(name,null,v => typeof v === "string" && cached.test(v));
+    if (local && await fs.access(path.join(dir,local)).then(() => true,() => false)) return local;
+    const downloaded = await download(url);
+    await files.write(name,downloaded);
+    return downloaded;
+  }
+  function remote(url) {
+    if (!images.has(url)) images.set(url,cachedRemote(url).finally(() => images.delete(url)));
+    return images.get(url);
+  }
+  return { search, download, remote };
 }
-module.exports = { createCovers, cached };
+module.exports = { createCovers, cached, normalizeTitle };

@@ -3,10 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' gamehub-cover: https:; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' file: data: https: gamehub-cover:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
   <title>GameHub</title>
   <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="wishlist.css">
   <script src="renderer.js" defer></script>
+  <script src="views/home.js" defer></script>
+  <script src="views/wishlist.js" defer></script>
+  <script src="views/details.js" defer></script>
 </head>
 <body>
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -23,11 +27,12 @@
     <symbol id="i-settings" viewBox="0 0 24 24"><path d="M3 7h7m4 0h7M3 17h11m4 0h3"/><circle cx="12" cy="7" r="2"/><circle cx="16" cy="17" r="2"/></symbol>
     <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 1 1 4.5 2.2c-1.1.8-1.7 1.2-1.7 2.3m0 3.4h.01"/></symbol>
   </defs></svg>
-  <header class="mast"><div class="brand"><img class="brand-mark" src="../assets/gamehub-icon.png" alt="" width="36" height="36">GameHub</div>
+  <header class="mast"><button class="brand" data-nav="home" role="button" tabindex="0" aria-label="Ir para o início"><img class="brand-mark" src="../assets/gamehub-icon.svg" alt="" width="36" height="36">GameHub</button>
     <button id="menu" aria-label="Abrir menu" aria-expanded="false" aria-controls="drawer"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-menu"/></svg>Menu</button>
   </header>
-  <main>
-    <div class="heading"><div><h1>Biblioteca</h1><p id="count"></p></div><button id="add"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg>Adicionar jogo</button></div>
+<main id="home" data-view="home"><div class="home-title"><img src="../assets/gamehub-icon.svg" alt=""><h1 tabindex="-1">GameHub</h1></div><div class="home-links"><button data-nav="library"><strong>Biblioteca</strong><span id="homeGames">0 jogos</span></button><button data-nav="wishlist"><strong>Wishlist</strong><span id="homeWishes">0 itens</span></button></div></main>
+  <main data-view="library" hidden>
+    <div class="heading"><div><h1 tabindex="-1">Biblioteca</h1><p id="count"></p></div><button id="add"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg>Adicionar jogo</button></div>
     <section class="tools" aria-label="Busca e filtros"><label class="search"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-search"/></svg><input id="search" type="search" aria-label="Buscar jogo" placeholder="Buscar jogo..." autocomplete="off"></label>
       <select id="source" aria-label="Origem"><option value="">Todas as origens</option><option>Steam</option><option value="Epic">Epic Games</option><option>GOG</option><option value="manual">Manual</option><option value="folder">Pasta</option></select>
       <select id="sort" aria-label="Ordenação"><option value="last">Últimos jogados</option><option value="az">Nome · A–Z</option><option value="za">Nome · Z–A</option></select>
@@ -35,13 +40,16 @@
     <section id="grid" aria-label="Jogos"></section>
     <section id="empty" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-pad"/></svg><h2 id="emptyTitle"></h2><p id="emptyText"></p><button id="emptyAction"></button></section>
   </main>
+<main data-view="wishlist" hidden><div class="heading"><div><h1 tabindex="-1">Wishlist</h1><p id="wishCount"></p></div><button class="primary" id="wishAdd">Adicionar à wishlist</button></div><div class="tools"><label class="search"><input id="wishSearch" type="search" aria-label="Buscar na wishlist" placeholder="Buscar jogo..."></label><select id="wishSort" aria-label="Ordenar wishlist"><option value="recent">Adicionados recentemente</option><option value="az">A–Z</option><option value="za">Z–A</option></select></div><div id="priceStatus" hidden><span role="status"></span> <button id="cancelPrices">Cancelar atualização</button></div><section id="wishGrid" aria-label="Jogos da wishlist"></section><section id="wishEmpty"><h2></h2><button id="wishEmptyAdd">Adicionar à wishlist</button></section></main>
   <div id="compact" class="compact" inert><label class="search"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-search"/></svg><input id="fixedSearch" type="search" aria-label="Buscar jogo" placeholder="Buscar jogo..." autocomplete="off"></label></div>
   <button id="up" class="up" inert aria-label="Subir ao início"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-up"/></svg></button>
   <dialog id="drawer" aria-labelledby="drawerTitle">
     <div class="dialog-head"><h2 id="drawerTitle">Menu</h2><button aria-label="Fechar menu" data-close><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-close"/></svg></button></div>
-    <section><h3>Biblioteca</h3><button id="menuAdd"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg>Adicionar jogo</button><button id="edit" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-edit"/></svg>Modo edição<span class="edit-switch" aria-hidden="true"></span></button></section>
-    <section><h3>Importar</h3><button id="stores"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-download"/></svg>Importar das lojas</button><button id="addFolder"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-folder"/></svg>Adicionar pasta de jogos</button><button id="manage"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-folder"/></svg>Gerenciar pastas</button><button id="missing"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-image"/></svg>Buscar capas faltando</button></section>
-    <section><h3>Exibição</h3><p>Colunas</p><div id="columns" aria-label="Colunas" role="group"></div><button id="config"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-settings"/></svg>Configurações</button></section>
+    <section aria-label="Navegação"><button data-nav="home" aria-current="page">Início</button><button data-nav="library">Biblioteca</button><button data-nav="wishlist">Wishlist</button></section>
+    <section data-view="wishlist" hidden><h3>Wishlist</h3><button id="wishMenuAdd">Adicionar à wishlist</button><button id="wishExport">Exportar wishlist</button><button id="wishImport">Importar wishlist</button><button id="wishPrices">Atualizar preços</button></section>
+    <section data-view="library" hidden><h3>Biblioteca</h3><button id="menuAdd"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg>Adicionar jogo</button><button id="edit" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-edit"/></svg>Modo edição<span class="edit-switch" aria-hidden="true"></span></button></section>
+    <section data-view="library" hidden><h3>Importar</h3><button id="stores"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-download"/></svg>Importar das lojas</button><button id="addFolder"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-folder"/></svg>Adicionar pasta de jogos</button><button id="manage"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-folder"/></svg>Gerenciar pastas</button><button id="missing"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-image"/></svg>Buscar capas faltando</button></section>
+    <section data-view="library" hidden><h3>Exibição</h3><p>Colunas</p><div id="columns" aria-label="Colunas" role="group"></div><button id="config"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-settings"/></svg>Configurações</button></section>
     <section><button id="openGuide"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-help"/></svg>Como usar</button></section>
     <footer id="version"></footer>
   </dialog>
@@ -62,7 +70,7 @@
     <p id="keyStatus"></p><button class="primary">Salvar chave</button></form></dialog>
   <dialog id="guide" aria-labelledby="guideTitle">
     <div class="dialog-head">
-      <div class="guide-heading"><img class="brand-mark" src="../assets/gamehub-icon.png" alt="" width="36" height="36"><h2 id="guideTitle">Como usar o GameHub</h2></div>
+      <div class="guide-heading"><img class="brand-mark" src="../assets/gamehub-icon.svg" alt="" width="36" height="36"><h2 id="guideTitle">Como usar o GameHub</h2></div>
       <button type="button" data-close aria-label="Fechar guia"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-close"/></svg></button>
     </div>
     <dl class="guide-steps">
@@ -73,6 +81,10 @@
     </dl>
     <footer class="actions"><button type="button" class="primary" data-close autofocus>Entendi</button></footer>
   </dialog>
+<dialog id="wishDialog" aria-labelledby="wishTitle"><form id="wishForm"><div class="dialog-head"><h2 id="wishTitle"></h2><button type="button" data-close>Fechar</button></div><div class="editor-body"><img id="wishPreview" alt="Prévia da capa"><div class="fields"><label>Nome<input id="wishName" required maxlength="512"></label><label>Capa (URL)<input id="wishCover" type="url" maxlength="4096"></label><button id="wishFind" type="button">Buscar capa</button></div></div><label>Observações<textarea id="wishNotes" maxlength="6000" rows="3"></textarea></label><fieldset><legend>Links das lojas</legend><div id="wishLinks"></div><button id="linkAdd" type="button">Adicionar link</button></fieldset><footer class="actions"><button class="primary">Salvar</button></footer></form></dialog>
+<dialog id="detailDialog" aria-labelledby="detailTitle"><div class="dialog-head"><h2 id="detailTitle">Detalhes</h2><button data-close>Voltar</button></div><div id="detailBody"></div></dialog>
+<dialog id="importDialog" aria-labelledby="importTitle"><div class="dialog-head"><h2 id="importTitle">Importar wishlist</h2><button data-close>Fechar</button></div><p>Mesclar preserva seus jogos e completa os links. Substituir salva uma cópia da lista atual antes da troca.</p><footer class="actions"><button id="replaceWish">Substituir tudo</button><button id="mergeWish" class="primary" autofocus>Mesclar</button></footer></dialog>
+<dialog id="confirmDialog" aria-labelledby="confirmTitle"><h2 id="confirmTitle"></h2><p id="confirmText"></p><footer class="actions"><button data-close autofocus>Cancelar</button><button id="confirmYes" class="danger">Confirmar</button></footer></dialog>
   <div id="work" role="status" hidden><span class="spinner"></span><span id="workText"></span></div>
   <div id="toasts" aria-live="polite"></div>
 </body></html>

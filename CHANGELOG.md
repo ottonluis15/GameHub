@@ -1,5 +1,13 @@
 # Histórico de mudanças
 
+## GameHub v1.4.0
+
+- Tela inicial com atalhos e contagem de jogos na Biblioteca e na Wishlist.
+- Wishlist com busca, ordenação, capas, observações e links de lojas.
+- Detalhes e preços da Steam em reais, com cache para consultas offline e atualização em lote cancelável.
+- Exportação em JSON e importação por mesclagem ou substituição com backup automático.
+
+
 ## GameHub v1.3.0
 
 Nesta versão, reorganizei a biblioteca do GameHub, ampliei a importação de jogos e adicionei um guia para quem está usando o aplicativo pela primeira vez.

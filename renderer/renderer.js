@@ -35,12 +35,16 @@ function toast(text, actions = []) {
 }
 function coverURL(value) {
   if (/^covers\/[a-f0-9]{64}\.(png|jpg|webp)$/.test(value)) return "gamehub-cover://local/" + value;
-  try { const url = new URL(value); if (url.protocol === "https:") return url.href; } catch {}
+
   return placeholder;
 }
 function image(img, value) {
   img.onerror = () => { img.onerror = null; img.src = placeholder; };
   img.src = coverURL(value);
+  img.dataset.source = value || "";
+  if (/^https?:\/\//i.test(value)) api.wishlist.image(value).then(local => {
+    if (img.dataset.source === value) img.src = coverURL(local);
+  }).catch(() => {});
 }
 function render() {
   const source = $("source").value, mode = $("sort").value;
@@ -94,6 +98,7 @@ async function refresh() {
   games = state.games; settings = state.settings;
   $("version").textContent = "GameHub · versão " + settings.version;
   for (const b of $("columns").children) b.setAttribute("aria-pressed", Number(b.textContent) === settings.columns);
+  $("homeGames").textContent = games.length + (games.length === 1 ? " jogo" : " jogos");
   render();
 }
 function show(id) {
@@ -194,7 +199,7 @@ for (const id of ["search","fixedSearch"]) $(id).oninput = e => setSearch(e.targ
 $("source").onchange = $("sort").onchange = render;
 action("emptyAction", () => { if (!games.length) return openEditor(); $("source").value = ""; setSearch(""); });
 function scrollState() {
-  const visible = window.scrollY > 300;
+  const visible = !$("home").hidden ? false : window.scrollY > 300;
   document.body.classList.toggle("scrolled", visible);
   $("compact").inert = $("up").inert = !visible;
 }
@@ -255,6 +260,7 @@ api.onUpdate(guarded(async ({ type, data }) => {
   $("workText").textContent = [scanText,coverText].filter(Boolean).join(" · ");
   $("work").hidden = !scanText && !coverText;
 }));
+window.GameHub = { $,node,guarded,action,toast,image,show,normalize,setSearch };
 guarded(async () => {
   await refresh(); scrollState();
   if (settings.guideSeen === false) {

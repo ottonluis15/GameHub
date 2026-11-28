@@ -6,7 +6,9 @@
 
 O GameHub é um launcher de jogos para Windows feito com Electron. Ele reúne os jogos instalados no PC em uma biblioteca com capas, busca, filtros e acesso pelo cartão de cada jogo.
 
-**Versão atual** `1.3.0` · [Histórico de mudanças](CHANGELOG.md)
+**Versão atual** `1.4.0` · [Histórico de mudanças](CHANGELOG.md)
+
+A tela inicial dá acesso à Biblioteca e à Wishlist. Na Wishlist, você pode salvar jogos, consultar preços da Steam e importar ou exportar sua lista em JSON.
 
 ## Recursos
 
@@ -47,7 +49,11 @@ Depois de instalar as dependências, execute o comando abaixo no Windows.
 npm.cmd run build
 ```
 
-O electron-builder gera `dist/GameHub Setup 1.3.0.exe` usando NSIS.
+O electron-builder gera `dist/GameHub Setup 1.4.0.exe` usando NSIS.
+
+## 📥 Download
+
+[⬇️ Ver instaladores para Windows](https://github.com/ottonluis15/GameHub/releases)
 
 ## 📥 Download
 

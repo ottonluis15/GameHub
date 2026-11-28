@@ -269,6 +269,7 @@ async function start() {
     } catch { return new Response(null, { status: 404 }); }
   });
   bind();
+  require("./main/wishlist").bindWishlist({dir,store,covers,window:() => win,handle,emit,string});
   Menu.setApplicationMenu(null);
   const appId = app.isPackaged ? "com.gamehub.app" : "com.gamehub.app.dev";
   if (process.platform === "win32") app.setAppUserModelId(appId);
