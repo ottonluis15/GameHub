@@ -39,19 +39,20 @@ function confirmWish(title,description,fn) {
   $("confirmYes").onclick = guarded(async () => { $("confirmDialog").close(); await fn(); });
   show("confirmDialog");
 }
+const wishTitle = item => item.steamName || item.name;
 function renderWishes() {
   const sort = $("wishSort").value;
-  const items = wishlist.filter(i => normalize(i.name).includes(wishQuery)).sort((a,b) =>
-    sort === "recent" ? Date.parse(b.addedAt)-Date.parse(a.addedAt) : (sort === "za" ? -1 : 1)*a.name.localeCompare(b.name,"pt-BR"));
+  const items = wishlist.filter(i => [wishTitle(i),i.name].some(name => normalize(name).includes(wishQuery))).sort((a,b) =>
+    sort === "recent" ? Date.parse(b.addedAt)-Date.parse(a.addedAt) : (sort === "za" ? -1 : 1)*wishTitle(a).localeCompare(wishTitle(b),"pt-BR"));
   const fragment = document.createDocumentFragment();
   for (const item of items) {
     const card = node("article"); card.className = "wish-card";
     const open = button("",() => openDetails(item)); open.className = "card";
     const art = node("span"), img = node("img"), caption = node("span");
     art.className = "art"; img.alt = ""; img.loading = "lazy"; image(img,item.coverLocal);
-    art.append(img); caption.className = "caption"; caption.append(node("strong",item.name)); open.append(art,caption);
+    art.append(img); caption.className = "caption"; caption.append(node("strong",wishTitle(item))); open.append(art,caption);
     const tools = node("div"); tools.className = "actions tools-small";
-    tools.append(button("Editar",() => editWish(item)),button("Remover",() => confirmWish("Remover da wishlist?",item.name,async () => {
+    tools.append(button("Editar",() => editWish(item)),button("Remover",() => confirmWish("Remover da wishlist?",wishTitle(item),async () => {
       await wishes.remove(item.id); await refreshWishes(); toast("Jogo removido.");
     })));
     card.onclick = guarded(e => { if (!e.target.closest("button")) return openDetails(item); });

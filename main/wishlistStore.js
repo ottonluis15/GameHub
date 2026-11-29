@@ -56,6 +56,7 @@ function save(list,raw,id) {
   if (old && old.steamAppId === item.steamAppId) {
     item.lastDetailsAt = old.lastDetailsAt;
     item.price = old.price;
+    item.steamName = old.steamName;
   }
   if (old) list[list.indexOf(old)] = item;
   else list.push(item);

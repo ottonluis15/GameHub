@@ -31,17 +31,27 @@ function bindWishlist({dir,store,covers,window,handle,emit,string}) {
     } finally { workers--; }
   }
   const record = async (id,steamId,result) => {
-    if (!store.wishlist().some(i => i.id === id && i.steamAppId === steamId && i.lastDetailsAt !== result.at)) return;
+    const steamName = typeof result.data.name === "string" ? result.data.name.trim() : "";
+    const needsUpdate = item => item.id === id && item.steamAppId === steamId &&
+      (item.lastDetailsAt == null || item.lastDetailsAt < result.at ||
+        (item.lastDetailsAt === result.at && item.steamName !== steamName));
+    if (!store.wishlist().some(needsUpdate)) return;
     await store.wishlistChange(list => {
-      const i = list.find(g => g.id === id && g.steamAppId === steamId);
-      if (i) Object.assign(i,{lastDetailsAt:result.at,price:result.data.price});
+      const i = list.find(needsUpdate);
+      if (i) Object.assign(i,{steamName,lastDetailsAt:result.at,price:result.data.price});
     });
     emit("wishlist");
   };
   handle("wishlist:list",0,() => store.wishlist());
   async function persist(raw,id) {
     const item = await store.wishlistChange(list => save(list,raw,id));
-    queue([item]); emit("wishlist"); return item;
+    queue([item]); emit("wishlist");
+    if (item.steamAppId) {
+      void steam.details(item.steamAppId,false)
+        .then(result => record(item.id,item.steamAppId,result))
+        .catch(() => {}); // O nome cadastrado continua disponível sem a Steam.
+    }
+    return item;
   }
   handle("wishlist:add",1,raw => persist(raw));
   handle("wishlist:update",2,(id,raw) => { get(store.wishlist(),id); return persist(raw,id); });
