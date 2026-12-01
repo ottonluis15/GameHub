@@ -2,21 +2,21 @@
 #home { max-width:960px; padding-top:clamp(35px,9vh,100px) }
 .home-title { display:flex; align-items:center; gap:24px; margin-bottom:40px }
 .home-title img { width:clamp(85px,12vw,150px) }
-.home-links { display:grid; grid-template-columns:1fr 1fr; gap:20px }
+.home-links { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr)); gap:20px }
 .home-links button { display:grid; text-align:left; justify-content:start; padding:30px; min-height:145px; border-radius:16px; transition:transform .18s,background .18s }
 .home-links button:hover,.home-links button:focus-visible { transform:translateY(-4px); border-color:var(--mint) }
 .home-links strong { font-size:28px }
 #drawer button[aria-current] { color:var(--mint); background:var(--hover) }
-#wishGrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(175px,1fr)); gap:18px }
+#wishGrid,#reviewGrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(175px,1fr)); gap:18px }
 .wish-card { min-width:0; border:1px solid var(--edge); border-radius:14px; overflow:hidden; background:var(--panel); padding-bottom:12px }
 .wish-card .card { width:100%; border:0; border-radius:0; box-shadow:none }
 .wish-card .actions,.wish-card .price { margin:8px 10px 0 }
 .chip,.tools-small button { font-size:12px; padding:4px 8px }
 .chip { background:#273b34; border-radius:8px; color:var(--mint) }
-#wishEmpty { text-align:center; padding:48px; border:1px dashed var(--edge); border-radius:12px }
-#wishEmpty button { margin-top:16px }
+#wishEmpty,#reviewEmpty { text-align:center; padding:48px; border:1px dashed var(--edge); border-radius:12px }
+#wishEmpty button,#reviewEmpty button { margin-top:16px }
 #wishForm,#detailBody { display:grid; gap:14px }
-#wishForm textarea { font:inherit; resize:vertical; color:inherit; background:var(--bg); border:1px solid var(--edge); border-radius:8px; padding:9px }
+#wishForm textarea,#reviewText { font:inherit; resize:vertical; color:inherit; background:var(--bg); border:1px solid var(--edge); border-radius:8px; padding:9px }
 #wishPreview { width:100%; aspect-ratio:2/3; object-fit:cover; border-radius:9px }
 .link-row { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0 }
 .link-row input { min-width:120px; flex:1 }
@@ -33,3 +33,20 @@
 
 .dialog-brand { margin-bottom:12px; padding:2px 6px; font-size:16px }
 .dialog-brand img { width:24px; height:24px }
+#reviewStars { display:flex; gap:3px }
+#reviewStars button { padding:5px; color:var(--muted); background:transparent; border:0 }
+#reviewStars svg { width:27px; height:27px; stroke:currentColor; fill:transparent }
+#reviewStars .lit svg { color:#f7c45e; fill:currentColor }
+.review-rating { color:#f7c45e }
+.status-badge { justify-self:start; width:fit-content; border-radius:6px; padding:3px 8px; font-size:12px }
+.playing { color:#bcdcff; background:#233a55 }
+.finished { color:#b8ead1; background:#254139 }
+.dropped { color:#ffd1ae; background:#503326 }
+.review-preview { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere }
+#detailBody .full-review { white-space:pre-wrap }
+#reviewHits { display:grid; gap:5px; max-height:180px; overflow:auto }
+#reviewForm [role=radiogroup] label,#keyForm label:has([role=switch]) { display:flex; align-items:center; gap:8px; padding:7px }
+#reviewForm [role=radiogroup] label { border:1px solid var(--edge); border-radius:8px }
+#reviewForm label:has(input[type=radio]:checked) { border-color:var(--mint) }
+#reviewForm input[type=radio],#keyForm input[type=checkbox] { width:auto }
+.checking::before { content:""; display:inline-block; width:12px; height:12px; margin-right:8px; border:2px solid var(--edge); border-top-color:var(--mint); border-radius:50%; animation:spin .7s linear infinite }

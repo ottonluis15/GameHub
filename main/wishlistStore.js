@@ -55,12 +55,12 @@ function save(list,raw,id) {
   item.coverLocal = raw.coverLocal || (old?.cover === item.cover ? old.coverLocal : "") || "";
   if (old && old.steamAppId === item.steamAppId) {
     item.lastDetailsAt = old.lastDetailsAt;
-    item.price = old.price;
+    for (const key of ["price","priceCheckedAt","previousFinal","lowestSeen"]) item[key] = old[key];
     item.steamName = old.steamName;
   }
   if (old) list[list.indexOf(old)] = item;
   else list.push(item);
   return item;
 }
-module.exports = { url, appId, portable, fresh, duplicate, get, save };
+module.exports = { url, appId, normalize, portable, fresh, duplicate, get, save };
 

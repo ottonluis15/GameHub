@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' file: data: https: gamehub-cover:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' file: data: gamehub-cover:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
   <title>GameHub</title>
   <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="wishlist.css">
@@ -11,6 +11,8 @@
   <script src="views/home.js" defer></script>
   <script src="views/wishlist.js" defer></script>
   <script src="views/details.js" defer></script>
+  <script src="views/reviews.js" defer></script>
+  <script src="views/reviewEditor.js" defer></script>
 </head>
 <body>
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -30,7 +32,7 @@
   <header class="mast"><button class="brand" data-nav="home" role="button" tabindex="0" aria-label="Ir para o início"><img class="brand-mark" src="../assets/gamehub-icon.svg" alt="" width="36" height="36">GameHub</button>
     <button id="menu" aria-label="Abrir menu" aria-expanded="false" aria-controls="drawer"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-menu"/></svg>Menu</button>
   </header>
-<main id="home" data-view="home"><div class="home-title"><img src="../assets/gamehub-icon.svg" alt=""><h1 tabindex="-1">GameHub</h1></div><div class="home-links"><button data-nav="library"><strong>Biblioteca</strong><span id="homeGames">0 jogos</span></button><button data-nav="wishlist"><strong>Wishlist</strong><span id="homeWishes">0 itens</span></button></div></main>
+<main id="home" data-view="home"><div class="home-title"><img src="../assets/gamehub-icon.svg" alt=""><h1 tabindex="-1">GameHub</h1></div><div class="home-links"><button data-nav="library"><strong>Biblioteca</strong><span id="homeGames">0 jogos</span></button><button data-nav="wishlist"><strong>Wishlist</strong><span id="homeWishes">0 itens</span><small id="homePrices" hidden></small></button><button data-nav="reviews"><strong>Avaliações</strong><span id="homeReviews">0 avaliações</span></button></div></main>
   <main data-view="library" hidden>
     <div class="heading"><div><h1 tabindex="-1">Biblioteca</h1><p id="count"></p></div><button id="add"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg>Adicionar jogo</button></div>
     <section class="tools" aria-label="Busca e filtros"><label class="search"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-search"/></svg><input id="search" type="search" aria-label="Buscar jogo" placeholder="Buscar jogo..." autocomplete="off"></label>
@@ -40,16 +42,24 @@
     <section id="grid" aria-label="Jogos"></section>
     <section id="empty" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-pad"/></svg><h2 id="emptyTitle"></h2><p id="emptyText"></p><button id="emptyAction"></button></section>
   </main>
-<main data-view="wishlist" hidden><div class="heading"><div><h1 tabindex="-1">Wishlist</h1><p id="wishCount"></p></div><button class="primary" id="wishAdd">Adicionar à wishlist</button></div><div class="tools"><label class="search"><input id="wishSearch" type="search" aria-label="Buscar na wishlist" placeholder="Buscar jogo..."></label><select id="wishSort" aria-label="Ordenar wishlist"><option value="recent">Adicionados recentemente</option><option value="az">A–Z</option><option value="za">Z–A</option></select></div><div id="priceStatus" hidden><span role="status"></span> <button id="cancelPrices">Cancelar atualização</button></div><section id="wishGrid" aria-label="Jogos da wishlist"></section><section id="wishEmpty"><h2></h2><button id="wishEmptyAdd">Adicionar à wishlist</button></section></main>
+<main data-view="wishlist" hidden><div class="heading"><div><h1 tabindex="-1">Wishlist</h1><p id="wishCount"></p><div id="priceStatus" hidden><span role="status"></span> <button id="cancelPrices">Cancelar atualização</button></div></div><button class="primary" id="wishAdd">Adicionar à wishlist</button></div><div class="tools"><label class="search"><input id="wishSearch" type="search" aria-label="Buscar na wishlist" placeholder="Buscar jogo..."></label><select id="wishSort" aria-label="Ordenar wishlist"><option value="recent">Adicionados recentemente</option><option value="az">A–Z</option><option value="za">Z–A</option></select></div><section id="wishGrid" aria-label="Jogos da wishlist"></section><section id="wishEmpty"><h2></h2><button id="wishEmptyAdd">Adicionar à wishlist</button></section></main>
+  <main data-view="reviews" hidden>
+    <div class="heading"><div><h1 tabindex="-1">Avaliações</h1><p id="reviewSummary"></p></div><button class="primary" id="reviewAdd">Avaliar um jogo</button></div>
+    <div class="tools"><label class="search"><input id="reviewSearch" type="search" aria-label="Buscar avaliações" placeholder="Buscar jogo..."></label>
+    <select id="reviewFilter" aria-label="Status"><option value="">Todos</option><option value="playing">Jogando</option><option value="finished">Terminou</option><option value="dropped">Dropou</option></select>
+    <select id="reviewSort" aria-label="Ordenar avaliações"><option value="recent">Atualizados recentemente</option><option value="high">Maior nota</option><option value="low">Menor nota</option><option value="az">A–Z</option></select></div>
+    <section id="reviewGrid" aria-label="Avaliações"></section><section id="reviewEmpty"><h2></h2><button id="reviewEmptyAdd">Avaliar um jogo</button></section>
+  </main>
   <div id="compact" class="compact" inert><label class="search"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-search"/></svg><input id="fixedSearch" type="search" aria-label="Buscar jogo" placeholder="Buscar jogo..." autocomplete="off"></label></div>
   <button id="up" class="up" inert aria-label="Subir ao início"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-up"/></svg></button>
   <dialog id="drawer" aria-labelledby="drawerTitle">
     <div class="dialog-head"><h2 id="drawerTitle">Menu</h2><button aria-label="Fechar menu" data-close><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-close"/></svg></button></div>
-    <section aria-label="Navegação"><button data-nav="home" aria-current="page">Início</button><button data-nav="library">Biblioteca</button><button data-nav="wishlist">Wishlist</button></section>
+    <section aria-label="Navegação"><button data-nav="home" aria-current="page">Início</button><button data-nav="library">Biblioteca</button><button data-nav="wishlist">Wishlist</button><button data-nav="reviews">Avaliações</button></section>
+    <section data-view="reviews" hidden><h3>Avaliações</h3><button id="reviewMenuAdd">Avaliar um jogo</button><button id="reviewExport">Exportar avaliações</button><button id="reviewImport">Importar avaliações</button></section>
     <section data-view="wishlist" hidden><h3>Wishlist</h3><button id="wishMenuAdd">Adicionar à wishlist</button><button id="wishExport">Exportar wishlist</button><button id="wishImport">Importar wishlist</button><button id="wishPrices">Atualizar preços</button></section>
     <section data-view="library" hidden><h3>Biblioteca</h3><button id="menuAdd"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg>Adicionar jogo</button><button id="edit" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-edit"/></svg>Modo edição<span class="edit-switch" aria-hidden="true"></span></button></section>
     <section data-view="library" hidden><h3>Importar</h3><button id="stores"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-download"/></svg>Importar das lojas</button><button id="addFolder"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-folder"/></svg>Adicionar pasta de jogos</button><button id="manage"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-folder"/></svg>Gerenciar pastas</button><button id="missing"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-image"/></svg>Buscar capas faltando</button></section>
-    <section data-view="library" hidden><h3>Exibição</h3><p>Colunas</p><div id="columns" aria-label="Colunas" role="group"></div><button id="config"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-settings"/></svg>Configurações</button></section>
+    <section data-view="library" hidden><h3>Exibição</h3><p>Colunas</p><div id="columns" aria-label="Colunas" role="group"></div></section><section><button id="config"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-settings"/></svg>Configurações</button></section>
     <section><button id="openGuide"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-help"/></svg>Como usar</button></section>
     <footer id="version"></footer>
   </dialog>
@@ -66,6 +76,8 @@
   <dialog id="folders" aria-labelledby="foldersTitle"><div class="dialog-head"><h2 id="foldersTitle">Pastas monitoradas</h2><button data-close aria-label="Fechar"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-close"/></svg></button></div>
     <ul id="folderList"></ul><button id="rescan">Reescanear tudo</button></dialog>
   <dialog id="settings" aria-labelledby="settingsTitle"><form id="keyForm"><div class="dialog-head"><h2 id="settingsTitle">Configurações</h2><button type="button" data-close aria-label="Fechar"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-close"/></svg></button></div>
+    <label><input type="checkbox" role="switch" id="autoPrices"> Atualizar preços da wishlist ao abrir o app</label>
+    <label><input type="checkbox" role="switch" id="notifyPrices"> Notificar quedas de preço</label>
     <label>Chave opcional do SteamGridDB<input id="key" type="password" autocomplete="off" maxlength="128"></label>
     <p id="keyStatus"></p><button class="primary">Salvar chave</button></form></dialog>
   <dialog id="guide" aria-labelledby="guideTitle">
@@ -84,7 +96,22 @@
 <dialog id="wishDialog" aria-labelledby="wishTitle"><form id="wishForm"><div class="dialog-head"><h2 id="wishTitle"></h2><button type="button" data-close>Fechar</button></div><div class="editor-body"><img id="wishPreview" alt="Prévia da capa"><div class="fields"><label>Nome<input id="wishName" required maxlength="512"></label><label>Capa (URL)<input id="wishCover" type="url" maxlength="4096"></label><button id="wishFind" type="button">Buscar capa</button></div></div><label>Observações<textarea id="wishNotes" maxlength="6000" rows="3"></textarea></label><fieldset><legend>Links das lojas</legend><div id="wishLinks"></div><button id="linkAdd" type="button">Adicionar link</button></fieldset><footer class="actions"><button class="primary">Salvar</button></footer></form></dialog>
 <dialog id="detailDialog" aria-labelledby="detailTitle"><div class="dialog-head"><h2 id="detailTitle">Detalhes</h2><button data-close>Voltar</button></div><div id="detailBody"></div></dialog>
 <dialog id="importDialog" aria-labelledby="importTitle"><div class="dialog-head"><h2 id="importTitle">Importar wishlist</h2><button data-close>Fechar</button></div><p>Mesclar preserva seus jogos e completa os links. Substituir salva uma cópia da lista atual antes da troca.</p><footer class="actions"><button id="replaceWish">Substituir tudo</button><button id="mergeWish" class="primary" autofocus>Mesclar</button></footer></dialog>
-<dialog id="confirmDialog" aria-labelledby="confirmTitle"><h2 id="confirmTitle"></h2><p id="confirmText"></p><footer class="actions"><button data-close autofocus>Cancelar</button><button id="confirmYes" class="danger">Confirmar</button></footer></dialog>
+<dialog id="reviewDialog" aria-labelledby="reviewTitle"><form id="reviewForm" class="fields">
+    <div class="dialog-head"><h2 id="reviewTitle">Avaliar um jogo</h2><button type="button" id="reviewClose">Fechar</button></div>
+    <label>Nome do jogo<input id="reviewName" maxlength="512" required placeholder="Digite o nome ou procure abaixo"></label>
+    <div class="actions"><button type="button" id="reviewLibrary">Buscar na Biblioteca</button><button type="button" id="reviewSteam">Buscar na Steam</button></div>
+    <div id="reviewHits" aria-live="polite"></div>
+    <label>URL da capa<input type="url" id="reviewCover" maxlength="4096"></label><button type="button" id="reviewFind">Buscar capa</button>
+    <fieldset><legend>Status</legend><div class="actions" role="radiogroup" aria-label="Status">
+      <label><input type="radio" name="reviewStatus" value="playing" checked> Jogando</label>
+      <label><input type="radio" name="reviewStatus" value="finished"> Terminou</label>
+      <label><input type="radio" name="reviewStatus" value="dropped"> Dropou</label></div></fieldset>
+    <fieldset><legend>Nota</legend><div id="reviewStars" role="radiogroup" aria-label="Nota em estrelas"></div></fieldset>
+    <label>Comecei em<input type="date" id="reviewStart"></label><label>Terminei/Dropei em<input type="date" id="reviewEnd"></label>
+    <button type="button" id="reviewToday" hidden>Usar a data de hoje</button>
+    <label>Resenha<textarea id="reviewText" rows="5" maxlength="5000"></textarea></label><small id="reviewCounter"></small>
+    <button class="primary">Salvar</button></form></dialog>
+  <dialog id="confirmDialog" aria-labelledby="confirmTitle"><h2 id="confirmTitle"></h2><p id="confirmText"></p><footer class="actions"><button data-close autofocus>Cancelar</button><button id="confirmYes" class="danger">Confirmar</button></footer></dialog>
   <div id="work" role="status" hidden><span class="spinner"></span><span id="workText"></span></div>
   <div id="toasts" aria-live="polite"></div>
 </body></html>

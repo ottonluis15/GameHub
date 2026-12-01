@@ -1,31 +1,33 @@
 const {createSteam} = require("./steamStore");
 const {transfer} = require("./transfer");
 const {url, get, save} = require("./wishlistStore");
-const {shell,dialog,net} = require("electron");
+const {createUpdater,recordPrice} = require("./priceUpdater");
+const reviews = require("./reviewsStore");
+const {shell,dialog,net,Notification} = require("electron");
 function bindWishlist({dir,store,covers,window,handle,emit,string}) {
   const steam = createSteam(dir,() => net.isOnline());
   const files = transfer(dir,store,dialog,window);
   const pending = new Map();
   let workers = 0;
-  function queue(items) {
-    for (const item of items) if (!item.coverLocal) pending.set(item.id,item);
+  function queue(items,type = "wishlist") {
+    for (const item of items) if (!item.coverLocal) pending.set(item.id,{item,type});
     while (pending.size && workers < 3) void worker();
   }
   async function worker() {
     workers++;
     try {
       while (pending.size) {
-        const [id,item] = pending.entries().next().value;
+        const [id,{item,type}] = pending.entries().next().value;
         pending.delete(id);
         try {
           const found = item.cover ? {cover:item.cover,coverLocal:await covers.remote(item.cover)} :
             await covers.search(item.name,[],item.steamAppId,true);
           if (!found) continue;
-          await store.wishlistChange(list => {
+          await store[type+"Change"](list => {
             const current = list.find(g => g.id === id);
             if (current && current.name === item.name && current.cover === item.cover && !current.coverLocal) Object.assign(current,found);
           });
-          emit("wishlist");
+          emit(type);
         } catch { /* A capa permanece opcional quando a rede está indisponível. */ }
       }
     } finally { workers--; }
@@ -38,7 +40,10 @@ function bindWishlist({dir,store,covers,window,handle,emit,string}) {
     if (!store.wishlist().some(needsUpdate)) return;
     await store.wishlistChange(list => {
       const i = list.find(needsUpdate);
-      if (i) Object.assign(i,{steamName,lastDetailsAt:result.at,price:result.data.price});
+      if (i) {
+        if (result.data.price && result.at > (i.priceCheckedAt || i.lastDetailsAt || 0)) recordPrice(i,{...result.data.price,currency:result.data.price.final != null ? "BRL" : null},result.at);
+        Object.assign(i,{steamName,lastDetailsAt:result.at});
+      }
     });
     emit("wishlist");
   };
@@ -61,6 +66,8 @@ function bindWishlist({dir,store,covers,window,handle,emit,string}) {
     const item = get(store.wishlist(),id);
     const result = await steam.details(item.steamAppId,force);
     await record(id,item.steamAppId,result);
+    const latest = store.wishlist().find(g => g.id === id && g.steamAppId === item.steamAppId);
+    if (latest?.priceCheckedAt > result.at) return {...result,data:{...result.data,price:latest.price}};
     return result;
   });
   handle("wishlist:search-steam",1,name => steam.search(string(name,512)));
@@ -73,27 +80,50 @@ function bindWishlist({dir,store,covers,window,handle,emit,string}) {
     if (result) {emit("wishlist"); queue(store.wishlist());}
     return result;
   });
-  let job;
-  handle("wishlist:cancel-prices",0,() => {if (job) job.cancelled = true;});
-  handle("wishlist:refresh-prices",0,async () => {
-    if (job) throw Error("Já existe uma atualização em andamento.");
-    job = {cancelled:false};
-    const items = store.wishlist().filter(i => i.steamAppId);
-    let done = 0, failed = 0;
-    try {
-      for (const item of items) {
-        if (job.cancelled) break;
-        emit("prices",{done,total:items.length});
-        try {
-          const result = await steam.details(item.steamAppId,true);
-          if (result.offline) failed++;
-          await record(item.id,item.steamAppId,result);
-        } catch { failed++; }
-        done++;
-      }
-      return {done,failed,cancelled:job.cancelled};
-    } finally {job = null; emit("prices",null);}
+  const journal = transfer(dir,store,dialog,window,"reviews");
+  handle("reviews:list",0,store.reviews);
+  async function saveReview(raw,id) {
+    const item = await store.reviewsChange(list => reviews.save(list,raw,id,store.games()));
+    if (!item.duplicate) {queue([item],"reviews"); emit("reviews");}
+    return item;
+  }
+  handle("reviews:add",1,raw => saveReview(raw));
+  handle("reviews:update",2,(id,raw) => {get(store.reviews(),id); return saveReview(raw,id);});
+  handle("reviews:link",2,(id,steamAppId) => store.reviewsChange(list => {
+    const item = get(list,id);
+    return reviews.save(list,{...item,steamAppId},id,store.games());
+  }));
+  handle("reviews:details",2,(id,force) => steam.details(get(store.reviews(),id).steamAppId,force,false));
+  handle("reviews:remove",1,id => store.reviewsChange(list => {list.splice(list.indexOf(get(list,id)),1);}));
+  handle("reviews:export",0,journal.exportList);
+  handle("reviews:import",1,async mode => {
+    const result = await journal.importList(mode);
+    if (result) {queue(store.reviews(),"reviews"); emit("reviews");}
+    return result;
   });
+  const updater = createUpdater({store,steam,online:() => net.isOnline(),publish:state => {
+    const w = window();
+    if (w && !w.isDestroyed()) w.webContents.send("prices:on-progress",state);
+  },notify:count => {
+    if (!Notification.isSupported()) return false;
+    const note = new Notification({title:"GameHub · Wishlist",body:count === 1 ? "Um jogo ficou mais barato ou entrou em promoção." :
+      count+" jogos ficaram mais baratos ou entraram em promoção."});
+    note.on("click",() => {
+      const w = window();
+      if (!w || w.isDestroyed()) return;
+      if (w.isMinimized()) w.restore();
+      w.show(); w.focus(); emit("open-wishlist");
+    });
+    note.show(); return true;
+  }});
+  handle("prices:status",0,updater.status);
+  handle("prices:run-now",0,updater.run);
+  handle("prices:cancel",0,updater.cancel);
+  handle("prices:setting",2,(key,value) => {
+    if (!["autoPrices","notifyPrices"].includes(key) || typeof value !== "boolean") throw Error("Configuração inválida.");
+    return store.settingsChange(s => {s[key] = value;});
+  });
+  return updater;
 }
 module.exports = {bindWishlist};
 

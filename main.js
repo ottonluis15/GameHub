@@ -47,7 +47,7 @@ function handle(channel, count, fn) {
 }
 function publicSettings() {
   const { columns, folders, key, guideSeen } = store.settings();
-  return { columns, folders, guideSeen, hasKey: Boolean(key || process.env.STEAMGRIDDB_KEY), version: app.getVersion() };
+  return { autoPrices:store.settings().autoPrices,notifyPrices:store.settings().notifyPrices,columns, folders, guideSeen, hasKey: Boolean(key || process.env.STEAMGRIDDB_KEY), version: app.getVersion() };
 }
 function queueCovers(games, retryCached = false) {
   let count = 0;
@@ -269,7 +269,7 @@ async function start() {
     } catch { return new Response(null, { status: 404 }); }
   });
   bind();
-  require("./main/wishlist").bindWishlist({dir,store,covers,window:() => win,handle,emit,string});
+  const updater = require("./main/wishlist").bindWishlist({dir,store,covers,window:() => win,handle,emit,string});
   Menu.setApplicationMenu(null);
   const appId = app.isPackaged ? "com.gamehub.app" : "com.gamehub.app.dev";
   if (process.platform === "win32") app.setAppUserModelId(appId);
@@ -284,7 +284,9 @@ async function start() {
   }
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   win.webContents.on("will-navigate", e => e.preventDefault());
+  win.once("closed",updater.close);
   await win.loadFile(page);
+  updater.start();
 }
 if (!app.requestSingleInstanceLock()) app.quit();
 else {

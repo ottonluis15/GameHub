@@ -1,7 +1,7 @@
 "use strict";
 let detailsVersion = 0;
 const stamp = new Intl.DateTimeFormat("pt-BR",{dateStyle:"short",timeStyle:"short"});
-async function openDetails(item,force = false) {
+async function openDetails(item,force = false, showPrice = true) {
   const version = ++detailsVersion;
   const active = () => version === detailsVersion && $("detailDialog").open;
   const body = $("detailBody"), art = node("img"), status = node("div");
@@ -12,7 +12,9 @@ async function openDetails(item,force = false) {
   $("detailTitle").textContent = item.name;
   body.replaceChildren(art);
   if (item.notes) body.append(node("p",item.notes));
-  body.append(linksFor(item),status);
+  if (showPrice) body.append(linksFor(item));
+  else appendReviewDetails(body,item);
+  body.append(status);
   if (!$("detailDialog").open) show("detailDialog");
   function steamButtons() {
     const group = node("div"); group.className = "actions";
@@ -29,18 +31,20 @@ async function openDetails(item,force = false) {
         "Este jogo não foi encontrado na Steam; exibindo dados cadastrados"));
       for (const hit of candidates) {
         const b = button(hit.name,async () => {
-          const current = wishlist.find(i => i.id === item.id);
+          const current = (showPrice ? wishlist : reviewItems).find(i => i.id === item.id);
           if (!current) throw Error("Jogo removido.");
-          const saved = await wishes.update(item.id,{...current,steamAppId:hit.id});
-          if (active()) await openDetails(saved);
+          const saved = showPrice ? await wishes.update(item.id,{...current,steamAppId:hit.id}) : await journal.link(item.id,hit.id);
+          if (saved.duplicate) return offerDuplicate(saved.duplicate);
+          if (!showPrice) await refreshReviews();
+          if (active()) await openDetails(saved,false,showPrice);
         });
         b.className = "candidate";
         const img = node("img"); img.alt = ""; image(img,hit.cover); b.prepend(img); body.append(b);
       }
-      body.append(button("Tentar novamente",() => openDetails(item,true)));
+      body.append(button("Tentar novamente",() => openDetails(item,true,showPrice)));
       return;
     }
-    const result = await wishes.details(item.id,force);
+    const result = await (showPrice ? wishes : journal).details(item.id,force);
     if (!active()) return;
     const d = result.data;
     $("detailTitle").textContent = d.name;
@@ -50,13 +54,14 @@ async function openDetails(item,force = false) {
     status.replaceChildren(node("small","Dados de "+stamp.format(result.at)+(result.offline ? " (offline)" : "")));
     const genres = node("div"); genres.className = "actions";
     for (const genre of d.genres) { const chip = node("span",genre); chip.className = "chip"; genres.append(chip); }
-    body.append(node("p",d.description),genres,node("small","Preço na Steam (Brasil)"),priceBox(d.price));
+    body.append(node("p",d.description),genres);
+    if (showPrice) body.append(node("small","Preço na Steam (Brasil)"),priceBox(d.price));
     if (d.release) body.append(node("p","Lançamento: "+d.release));
     if (d.developers.length) body.append(node("p","Desenvolvedora: "+d.developers.join(", ")));
     if (d.publishers.length) body.append(node("p","Distribuidora: "+d.publishers.join(", ")));
-    body.append(button(result.offline ? "Tentar novamente" : "Atualizar",() => openDetails(item,true)));
+    body.append(button(result.offline ? "Tentar novamente" : "Atualizar",() => openDetails(item,true,showPrice)));
   } catch {
-    if (active()) status.replaceChildren(node("p","Steam indisponível. Exibindo os dados cadastrados."),button("Tentar novamente",() => openDetails(item,true)));
+    if (active()) status.replaceChildren(node("p","Steam indisponível. Exibindo os dados cadastrados."),button("Tentar novamente",() => openDetails(item,true,showPrice)));
   }
 }
 

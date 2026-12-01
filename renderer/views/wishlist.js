@@ -56,7 +56,14 @@ function renderWishes() {
       await wishes.remove(item.id); await refreshWishes(); toast("Jogo removido.");
     })));
     card.onclick = guarded(e => { if (!e.target.closest("button")) return openDetails(item); });
-    card.append(open,priceBox(item.price),linksFor(item),tools); fragment.append(card);
+    const price = priceBox(item.price);
+    const checked = item.priceCheckedAt || item.lastDetailsAt;
+    if (checked) price.title = "Atualizado em "+stamp.format(checked);
+    if (item.lowestSeen && item.price?.final === item.lowestSeen.final) {
+      const badge = node("small","Menor preço registrado"); badge.className = "chip";
+      badge.title = stamp.format(item.lowestSeen.at); price.append(badge);
+    }
+    card.append(open,price,linksFor(item),tools); fragment.append(card);
   }
   $("wishGrid").replaceChildren(fragment);
   $("wishCount").textContent = items.length + (items.length === 1 ? " jogo" : " jogos");
@@ -145,27 +152,36 @@ action("wishExport",async () => {
   $("drawer").close(); const count = await wishes.exportList();
   if (count !== null) toast(count+" item(ns) exportado(s).");
 });
-action("wishImport",() => show("importDialog"));
+action("wishImport",() => openImport(false));
 async function importWish(mode) {
   const result = await wishes.importList(mode);
   if (!result) return;
   $("importDialog").close(); await refreshWishes();
   toast(result.added+" adicionados, "+result.existing+" já existiam, "+result.invalid+" inválidos.");
 }
-action("mergeWish",() => importWish("merge"));
-action("replaceWish",() => confirmWish("Substituir toda a wishlist?","A lista atual será salva em um backup antes da importação.",() => importWish("replace")));
+action("mergeWish",() => currentView === "reviews" ? importReviews("merge") : importWish("merge"));
+action("replaceWish",() => confirmWish(currentView === "reviews" ? "Substituir todas as avaliações?" : "Substituir toda a wishlist?","A lista atual será salva em um backup antes da importação.",() => currentView === "reviews" ? importReviews("replace") : importWish("replace")));
 action("wishPrices",async () => {
   $("drawer").close();
-  const r = await wishes.refreshPrices();
-  toast((r.cancelled ? "Atualização cancelada. " : "")+(r.done-r.failed)+" preço(s) atualizado(s). "+r.failed+" sem atualização.");
+  const result = await window.api.prices.run();
+  if (result.cancelled) toast("Atualização cancelada.");
+  else if (!result.finished && !result.offline) toast("Os preços já estão atualizados.");
 });
-action("cancelPrices",() => wishes.cancelPrices());
-window.api.onUpdate(guarded(async ({type,data}) => {
+action("cancelPrices",() => window.api.prices.cancel());
+window.api.onUpdate(guarded(async ({type}) => {
   if (type === "wishlist") await refreshWishes();
-  if (type === "prices") {
-    $("priceStatus").hidden = !data;
-    if (data) $("priceStatus").querySelector("span").textContent = "Atualizando preços: "+data.done+"/"+data.total;
-  }
 }));
+function priceProgress(state,announce) {
+  const offline = state.last ? "Preços de "+new Intl.DateTimeFormat("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}).format(state.last)+" (offline)" : "Sem preços em cache (offline)";
+  const label = state.running ? "Atualizando preços…" : state.offline ? offline : "";
+  for (const id of ["priceStatus","homePrices"]) {
+    const el = $(id);
+    el.hidden = !label; el.classList.toggle("checking",state.running);
+    (id === "priceStatus" ? el.querySelector("span") : el).textContent = label;
+  }
+  $("cancelPrices").hidden = !state.running;
+  if (announce && state.finished && !state.offline) toast("Preços atualizados: "+state.promos+" em promoção, "+state.cheaper+" com queda de preço.");
+}
+window.api.prices.onProgress(guarded(async state => {priceProgress(state,true); await refreshWishes();}));
+guarded(async () => priceProgress(await window.api.prices.status(),false))();
 guarded(refreshWishes)();
-

@@ -29,7 +29,7 @@ function toast(text, actions = []) {
     button.onclick = guarded(async () => { box.remove(); await fn(); });
     box.append(button);
   }
-  (document.querySelector("dialog[open]") || document.body).append($("toasts"));
+  (Array.from(document.querySelectorAll("dialog[open]")).at(-1) || document.body).append($("toasts"));
   $("toasts").append(box);
   setTimeout(() => box.remove(), actions.length ? 18000 : 5000);
 }
@@ -81,7 +81,11 @@ function render() {
           ["Remover", () => remove(g)] ]);
       } finally { card.disabled = false; }
     });
-    fragment.append(card);
+    if (editing) {
+      const group = node("article"), review = node("button","Avaliar este jogo");
+      group.className = "wish-card"; review.onclick = guarded(() => editReview(null,g));
+      group.append(card,review); fragment.append(group);
+    } else fragment.append(card);
   }
   $("grid").replaceChildren(fragment);
   $("grid").dataset.columns = settings.columns || 3;
@@ -109,7 +113,7 @@ function show(id) {
 for (const dialog of document.querySelectorAll("dialog")) {
   dialog.addEventListener("click", e => {
     const r = dialog.getBoundingClientRect();
-    if (e.target === dialog && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) dialog.close();
+    if (e.target === dialog && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) { if (dialog.id === "reviewDialog") leaveReview(); else dialog.close(); }
   });
   dialog.addEventListener("close", () => {
     if (dialog.open) return;
@@ -245,7 +249,11 @@ action("missing", async () => {
   const count = await api.missingCovers();
   toast(count ? count + " jogo(s) na fila de capas." : "Nenhuma capa pendente para adicionar à fila.");
 });
+for (const key of ["autoPrices","notifyPrices"]) $(key).onchange = guarded(async () => {
+  await api.prices.setting(key,$(key).checked); await refresh();
+});
 action("config", () => {
+  for (const key of ["autoPrices","notifyPrices"]) $(key).checked = settings[key];
   $("keyStatus").textContent = settings.hasKey ? "Chave configurada. Salvar em branco remove a chave local." : "Sem chave. A busca na Steam está disponível.";
   show("settings");
 });

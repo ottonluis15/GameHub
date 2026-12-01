@@ -5,16 +5,18 @@ const { normalizeTitle } = require("./covers");
 const { score } = require("./scanner");
 const { appId } = require("./wishlistStore");
 const hour = 3600000;
-const wait = ms => new Promise(resolve => setTimeout(resolve,ms));
+const {setTimeout:wait} = require("node:timers/promises");
 function createSteam(dir, online = () => true) {
   const folder = path.join(dir,"cache","appdetails");
   const files = jsonFiles(folder);
   let tail = Promise.resolve(), last = 0;
-  function request(endpoint) {
+  function request(endpoint,signal) {
     const result = tail.then(async () => {
-      await wait(Math.max(0,last + 1500 - Date.now()));
+      signal?.throwIfAborted();
+      await wait(Math.max(0,last + 1500 - Date.now()),undefined,{signal});
+      signal?.throwIfAborted();
       last = Date.now();
-      const response = await fetch("https://store.steampowered.com/api/" + endpoint, {signal:AbortSignal.timeout(8000)});
+      const response = await fetch("https://store.steampowered.com/api/" + endpoint, {signal:signal ? AbortSignal.any([signal,AbortSignal.timeout(8000)]) : AbortSignal.timeout(8000)});
       if (!response.ok) throw Error("A Steam está indisponível.");
       return response.json();
     });
@@ -30,14 +32,14 @@ function createSteam(dir, online = () => true) {
       .sort((a,b) => b.rank-a.rank).slice(0,5);
   }
   const pending = new Map();
-  async function load(id,force) {
+  async function load(id,force,showPrice,signal) {
     await fs.mkdir(folder,{recursive:true});
     const file = id+".json";
     const old = await files.read(file,null,v => v && v.data && Number.isFinite(v.at) && Number.isFinite(v.metadataAt));
     if (old && !online()) return {...old, offline:true};
-    if (!force && old && Date.now()-old.at < 6*hour && Date.now()-old.metadataAt < 168*hour) return old;
+    if (!force && old && (!showPrice || Date.now()-old.at < 6*hour) && Date.now()-old.metadataAt < 168*hour) return old;
     try {
-      const result = await request("appdetails?cc=br&l=portuguese&appids="+id);
+      const result = await request("appdetails?cc=br&l=portuguese&appids="+id+(showPrice ? "" : "&filters=basic,genres,release_date,developers,publishers"),signal);
       const raw = result[id]?.data;
       if (!result[id]?.success || !raw?.name) throw Error("Detalhes indisponíveis na Steam.");
       const at = Date.now();
@@ -47,11 +49,14 @@ function createSteam(dir, online = () => true) {
         genres:(raw.genres || []).map(g => g.description),developers:raw.developers || [],
         publishers:raw.publishers || [],release:raw.release_date?.date || "",header:raw.header_image || ""
       };
-      const p = raw.price_overview;
-      data.price = { free:raw.is_free === true, initial:p?.currency === "BRL" ? p.initial : null,
+      data.free = raw.is_free === true;
+      if (showPrice) {
+        const p = raw.price_overview;
+        data.price = { free:raw.is_free === true, initial:p?.currency === "BRL" ? p.initial : null,
         final:p?.currency === "BRL" ? p.final : null, discount:p?.discount_percent || 0,
         initialFormatted:p?.initial_formatted || "",finalFormatted:p?.final_formatted || "" };
-      const entry = {at,metadataAt:keep ? old.metadataAt : at,data};
+      } else if (old?.data.price) data.price = old.data.price;
+      const entry = {at:showPrice ? at : old?.at || 0,metadataAt:keep ? old.metadataAt : at,data};
       await files.write(file,entry);
       return entry;
     } catch (err) {
@@ -59,14 +64,21 @@ function createSteam(dir, online = () => true) {
       throw Error("Não foi possível consultar a Steam. Confira sua conexão.");
     }
   }
-  function details(id,force) {
+  function details(id,force,showPrice = true,signal) {
     appId(id);
     if (typeof force !== "boolean") throw Error("Atualização inválida.");
-    const key = id+":"+force;
-    if (!pending.has(key)) pending.set(key,load(id,force).finally(() => pending.delete(key)));
+    const key = id+":"+force+":"+showPrice;
+    if (!pending.has(key)) pending.set(key,(async () => {
+      await Promise.allSettled([...pending].filter(([k]) => k.startsWith(id+":")).map(([,p]) => p));
+      signal?.throwIfAborted();
+      const entry = await load(id,force,showPrice,signal);
+      if (showPrice) return entry;
+      const {price,...data} = entry.data;
+      return {...entry,at:entry.metadataAt,data:{...data,free:data.free ?? price?.free}};
+    })().finally(() => pending.delete(key)));
     return pending.get(key);
   }
-  return {search,details};
+  return {search,details, prices:(ids,signal) => request("appdetails?filters=price_overview&cc=br&appids="+ids.join(","),signal)};
 }
 module.exports = {createSteam};
 

@@ -1,5 +1,20 @@
 # Histórico de mudanças
 
+## GameHub v1.5.0
+
+### Avaliações
+
+- A nova aba **Avaliações** reúne os jogos que você já jogou. Escolha um jogo da Biblioteca, busque na Steam ou cadastre o nome manualmente.
+- Registre o status **Jogando**, **Terminou** ou **Dropou**, as datas e uma resenha de até 5.000 caracteres. Dê uma nota de 1 a 5 estrelas ou deixe a nota para depois enquanto estiver jogando.
+- Veja a nota média e a contagem por status. Busque por nome, filtre pelo andamento e ordene por nota, título ou última atualização.
+- Exporte e importe suas avaliações em JSON. Ao mesclar, o GameHub mantém a versão mais recente e faz backup quando uma resenha importada substitui a local. A opção **Substituir tudo** também cria um backup.
+
+### Preços da Wishlist
+
+- O GameHub verifica os preços ao abrir e a cada seis horas enquanto estiver em uso. A consulta roda em segundo plano para jogos vinculados à Steam cujo preço precisa de atualização.
+- Os cartões mostram o desconto, a data da consulta e um selo quando o preço atual é o menor já registrado pelo GameHub. Offline, você pode consultar os últimos valores salvos.
+- Quedas de preço e novas promoções geram uma notificação agrupada que abre a Wishlist, no máximo uma vez a cada seis horas. Em **Configurações**, você pode desligar a atualização automática e as notificações separadamente.
+
 ## GameHub v1.4.0
 
 - Tela inicial com atalhos e contagem de jogos na Biblioteca e na Wishlist.
