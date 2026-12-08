@@ -4,11 +4,11 @@
 
 # GameHub
 
-O GameHub é um launcher de jogos para Windows feito com Electron. Ele reúne os jogos instalados no PC em uma biblioteca com capas, busca, filtros e acesso pelo cartão de cada jogo.
+O GameHub é um launcher de jogos para Windows feito com Electron. Ele reúne os jogos instalados no PC e os da sua conta Steam ou Epic em uma biblioteca com capas, busca, filtros e acesso pelo cartão de cada jogo.
 
-**Versão atual** `1.5.0` · [Histórico de mudanças](CHANGELOG.md)
+**Versão atual** `1.6.0` · [Histórico de mudanças](CHANGELOG.md)
 
-A tela inicial dá acesso à Biblioteca, à Wishlist e às Avaliações. Em Avaliações, você pode registrar o que jogou, dar notas e escrever resenhas. Na Wishlist, você pode salvar jogos, consultar preços da Steam e importar ou exportar sua lista em JSON.
+A tela inicial dá acesso à Biblioteca, à Wishlist, às Avaliações e à Roleta. Em Avaliações, você pode registrar o que jogou, dar notas e escrever resenhas. Na Wishlist, você pode salvar jogos, consultar preços da Steam e importar ou exportar sua lista em JSON.
 
 ## Recursos
 
@@ -25,6 +25,7 @@ Em um PC com Windows, instale o Node.js com npm e execute os comandos abaixo no 
 
 ```powershell
 npm.cmd ci
+npm.cmd test
 npm.cmd start
 ```
 
@@ -35,7 +36,19 @@ npm.cmd start
 3. Se preferir cadastrar um jogo individualmente, clique em **Adicionar jogo**, selecione o `.exe` e salve.
 4. Clique no cartão para jogar. Para alterar o caminho, o nome ou a capa, ative **Menu → Modo edição** e abra o cartão.
 
-Ao importar das lojas, jogos de loja cujo executável já foi removido saem da biblioteca. Essa ação afeta somente os registros do GameHub.
+A sincronização conserva os jogos na Biblioteca e atualiza o indicador de instalação. Nomes e capas personalizados, tags próprias e marcações manuais são preservados.
+
+### Conectar suas lojas
+
+Em **Menu → Configurações → Contas e integrações**, informe sua chave de API da Steam e o SteamID64 ou link do perfil. Teste a conexão, salve e sincronize. Os detalhes dos jogos precisam estar públicos durante a consulta. A sincronização automática ao abrir respeita um intervalo de 24 horas. O GameHub cifra a chave com a proteção do Windows quando disponível. Caso contrário, ela fica apenas na sessão.
+
+A Epic detecta os jogos instalados pelos manifestos locais. Para incluir a biblioteca da conta, instale o Legendary, execute `legendary auth` no terminal e sincronize pela seção Epic. A integração GOG detecta os jogos instalados pelo registro do Windows.
+
+### Escolher o próximo jogo
+
+Abra **Roleta** na tela inicial, ajuste os filtros e clique em **Girar**. Por padrão, participam os jogos marcados como não jogados. O GameHub considera um jogo jogado quando ele atinge 30 minutos na Steam, é iniciado pelo launcher ou recebe uma avaliação. O limite de minutos é configurável. Use **Gerenciar roleta** para incluir ou excluir jogos individualmente, salve os filtros como preset e consulte os últimos 20 sorteios.
+
+Na Biblioteca e na Roleta, combine gêneros e tags pelos modos **Qualquer uma** ou **Todas**. Os gêneros da Steam carregam em segundo plano. As tags da comunidade do SteamSpy são opcionais. Para adicionar suas próprias tags ou alterar a marcação de jogado, abra **Estado e tags** no modo edição.
 
 ### Capas e dados locais
 
@@ -49,15 +62,11 @@ Depois de instalar as dependências, execute o comando abaixo no Windows.
 npm.cmd run build
 ```
 
-O electron-builder gera `dist/GameHub Setup 1.5.0.exe` usando NSIS.
+O electron-builder gera `dist/GameHub Setup 1.6.0.exe` usando NSIS.
 
-## 📥 Download
+## Download para Windows
 
-[⬇️ Ver instaladores para Windows](https://github.com/ottonluis15/GameHub/releases)
-
-## 📥 Download
-
-[⬇️ Baixar GameHub para Windows](https://github.com/ottonluis15/GameHub/releases/download/v1.3.0/GameHub.Setup.1.3.0.exe)
+[Baixar um instalador nas releases do GitHub](https://github.com/ottonluis15/GameHub/releases)
 
 ## Estrutura do projeto
 
@@ -67,3 +76,5 @@ O electron-builder gera `dist/GameHub Setup 1.5.0.exe` usando NSIS.
 | `main/` | Importação, persistência e busca de capas |
 | `renderer/` | Interface em HTML, CSS e JavaScript |
 | `assets/` | Logo, ícone do Windows e capa padrão |
+| `shared/` | Regras de elegibilidade, filtros e sorteio |
+| `test/` | Testes automatizados da Biblioteca, integrações e Roleta |

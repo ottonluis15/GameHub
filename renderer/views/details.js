@@ -1,7 +1,7 @@
 "use strict";
 let detailsVersion = 0;
 const stamp = new Intl.DateTimeFormat("pt-BR",{dateStyle:"short",timeStyle:"short"});
-async function openDetails(item,force = false, showPrice = true) {
+async function openDetails(item,force = false, showPrice = true,libraryGame = false) {
   const version = ++detailsVersion;
   const active = () => version === detailsVersion && $("detailDialog").open;
   const body = $("detailBody"), art = node("img"), status = node("div");
@@ -11,9 +11,11 @@ async function openDetails(item,force = false, showPrice = true) {
   status.append(spinner,node("span","Consultando a Steam…"));
   $("detailTitle").textContent = item.name;
   body.replaceChildren(art);
+  const match=Hub.games().find(g=>g.id===item.libraryGameId || (item.steamAppId && g.steamAppId===item.steamAppId) || normalize(g.name)===normalize(item.name));
+  if(match?.userTags?.length) {const group=node("div");group.className="actions";for(const t of match.userTags){const chip=node("span",t);chip.className="chip";group.append(chip);}body.append(group);}
   if (item.notes) body.append(node("p",item.notes));
   if (showPrice) body.append(linksFor(item));
-  else appendReviewDetails(body,item);
+  else if(!libraryGame) appendReviewDetails(body,item);
   body.append(status);
   if (!$("detailDialog").open) show("detailDialog");
   function steamButtons() {
@@ -41,10 +43,10 @@ async function openDetails(item,force = false, showPrice = true) {
         b.className = "candidate";
         const img = node("img"); img.alt = ""; image(img,hit.cover); b.prepend(img); body.append(b);
       }
-      body.append(button("Tentar novamente",() => openDetails(item,true,showPrice)));
+      body.append(button("Tentar novamente",() => openDetails(item,true,showPrice,libraryGame)));
       return;
     }
-    const result = await (showPrice ? wishes : journal).details(item.id,force);
+    const result = libraryGame ? await window.api.library.details(item.id,force) : await (showPrice ? wishes : journal).details(item.id,force);
     if (!active()) return;
     const d = result.data;
     $("detailTitle").textContent = d.name;
@@ -59,9 +61,8 @@ async function openDetails(item,force = false, showPrice = true) {
     if (d.release) body.append(node("p","Lançamento: "+d.release));
     if (d.developers.length) body.append(node("p","Desenvolvedora: "+d.developers.join(", ")));
     if (d.publishers.length) body.append(node("p","Distribuidora: "+d.publishers.join(", ")));
-    body.append(button(result.offline ? "Tentar novamente" : "Atualizar",() => openDetails(item,true,showPrice)));
+    body.append(button(result.offline ? "Tentar novamente" : "Atualizar",() => openDetails(item,true,showPrice,libraryGame)));
   } catch {
-    if (active()) status.replaceChildren(node("p","Steam indisponível. Exibindo os dados cadastrados."),button("Tentar novamente",() => openDetails(item,true,showPrice)));
+    if (active()) status.replaceChildren(node("p","Steam indisponível. Exibindo os dados cadastrados."),button("Tentar novamente",() => openDetails(item,true,showPrice,libraryGame)));
   }
 }
-

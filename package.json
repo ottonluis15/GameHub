@@ -1,9 +1,10 @@
 {
   "name": "gamehub",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "GameHub - Hub de jogos",
   "main": "main.js",
   "scripts": {
+    "test": "node --test",
     "start": "electron .",
     "build": "electron-builder",
     "prebuild": "node scripts/prepare-windows-build.cjs"
@@ -30,6 +31,7 @@
       "main.js",
       "preload.js",
       "main/**/*",
+      "shared/**/*",
       "renderer/**/*",
       "assets/default-cover.svg",
       "assets/gamehub-icon.png",

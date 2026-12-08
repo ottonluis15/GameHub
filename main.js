@@ -2,7 +2,9 @@ const { app, BrowserWindow, Menu, dialog, ipcMain, protocol } = require("electro
 const path = require("node:path");
 const fs = require("node:fs/promises");
 const { pathToFileURL } = require("node:url");
-const { spawn } = require("node:child_process");
+const {createSteam}=require("./main/steamStore");
+const {migrate,mergeLibrary,uuid}=require("./main/librarySync");
+const {net}=require("electron");
 const { randomUUID } = require("node:crypto");
 const scan = require("./main/scanner");
 const { createStore } = require("./main/store");
@@ -14,7 +16,7 @@ const selected = new Set();
 const pending = new Set();
 const queue = [];
 let workers = 0, completed = 0, total = 0;
-let win, store, covers, scanning;
+let win, store, covers, scanning, integrations;
 protocol.registerSchemesAsPrivileged([{ scheme: "gamehub-cover", privileges: { standard: true, secure: true } }]);
 
 function string(v, max, empty = false) {
@@ -22,11 +24,12 @@ function string(v, max, empty = false) {
   return v.trim();
 }
 function idOf(id) {
-  if (!/^[\da-f-]{36}$/i.test(string(id, 36))) throw Error("Identificador inválido.");
+  if (!uuid.test(string(id, 36))) throw Error("Identificador inválido.");
   return id;
 }
 function gameById(id, games = store.games()) {
-  const game = games.find(g => g.id === idOf(id));
+  idOf(id);
+  const game = games.find(g => g.id === id);
   if (!game) throw Error("Jogo não encontrado na biblioteca.");
   return game;
 }
@@ -47,7 +50,7 @@ function handle(channel, count, fn) {
 }
 function publicSettings() {
   const { columns, folders, key, guideSeen } = store.settings();
-  return { autoPrices:store.settings().autoPrices,notifyPrices:store.settings().notifyPrices,columns, folders, guideSeen, hasKey: Boolean(key || process.env.STEAMGRIDDB_KEY), version: app.getVersion() };
+  return {playLimit:store.settings().playLimit,steamSpy:store.settings().steamSpy,genresPaused:store.settings().genresPaused,autoPrices:store.settings().autoPrices,notifyPrices:store.settings().notifyPrices,columns, folders, guideSeen, hasKey: Boolean(key || process.env.STEAMGRIDDB_KEY), version: app.getVersion() };
 }
 function queueCovers(games, retryCached = false) {
   let count = 0;
@@ -70,11 +73,12 @@ async function coverWorker() {
       emit("covers", { completed, total });
       let cover;
       if (game.cover && !cached.test(game.cover)) cover = await covers.download(game.cover).catch(() => "");
-      if (!cover) cover = await covers.search(game.name, [], game.steamId);
+      if (!cover && game.storeCover) cover=await covers.remote(game.storeCover).catch(()=>"");
+      if (!cover) cover = await covers.search(game.name, [], game.steamAppId,false,true);
       if (cover) {
         await store.gamesChange(list => {
           const item = list.find(g => g.id === id);
-          if (item && item.name === game.name && item.cover === game.cover) item.cover = cover;
+          if (item && item.name === game.name && item.cover === game.cover && item.storeCover===game.storeCover && item.userEdited?.cover===game.userEdited?.cover) item.cover = cover;
         });
         emit("library");
       }
@@ -92,52 +96,21 @@ async function importGames(mode, folder) {
   scanning = (async () => {
     let found = [];
     progress("Procurando jogos");
-    if (mode === "stores") {
-      const results = await Promise.allSettled([scan.steam(progress), scan.epic(progress), scan.gog(progress)]);
-      found = results.flatMap(r => r.status === "fulfilled" ? r.value : []);
+    const totals={added:0,updated:0,existing:0};
+    if(mode==="stores") for(const source of ["Steam","Epic","GOG"]) {
+      const summary=await integrations.sync(source,false);
+      for(const key of Object.keys(totals)) totals[key]+=summary[key];
     }
-    for (const root of folder ? [folder] : store.settings().folders) {
-      found.push(...await scan.folder(root, progress));
+    for(const root of folder ? [folder] : store.settings().folders) found.push(...await scan.folder(root,progress));
+    if(found.length) {
+      const summary=await store.gamesChange(list=>{
+        const {games,...counts}=mergeLibrary(list,found.map(g=>({...g,id:randomUUID()})),{at:Date.now()});
+        list.splice(0,list.length,...games);return counts;
+      });
+      for(const key of Object.keys(totals))totals[key]+=summary[key];
+      queueCovers(store.games().filter(g=>!g.cover && g.folderName));
     }
-    const detected = new Map();
-    for (const game of found) {
-      const key = scan.pathKey(game.exe);
-      if (!detected.has(key)) detected.set(key, game);
-    }
-    const missing = new Map();
-    if (mode === "stores") {
-      progress("Verificando caminhos dos jogos de loja");
-      for (const game of store.games()) {
-        if (!["Steam", "Epic", "GOG"].includes(game.source)) continue;
-        if (detected.has(scan.pathKey(game.exe))) continue;
-        const exists = await fs.stat(game.exe).then(
-          info => info.isFile(),
-          err => !["ENOENT", "ENOTDIR"].includes(err.code),
-        );
-        if (!exists) missing.set(game.id, game.exe);
-      }
-    }
-    const result = await store.gamesChange(list => {
-      let removed = 0;
-      for (let i = list.length - 1; i >= 0; i--) {
-        const game = list[i];
-        if (missing.get(game.id) === game.exe) {
-          list.splice(i, 1);
-          removed++;
-        }
-      }
-      const keys = new Set(list.map(game => scan.pathKey(game.exe)));
-      let added = 0;
-      for (const [key, game] of detected) {
-        if (keys.has(key)) continue;
-        list.push({ ...game, id: randomUUID(), lastPlayed: 0, cover: "" });
-        added++;
-      }
-      return { added, existing: detected.size - added, removed };
-    });
-    emit("library");
-    queueCovers(store.games().filter(g => !g.cover && detected.has(scan.pathKey(g.exe))));
-    return result;
+    emit("library");return totals;
   })();
   try { return await scanning; }
   finally { scanning = null; emit("scan", ""); }
@@ -170,9 +143,9 @@ function bind() {
   handle("save", 1, async input => {
     if (!input || typeof input !== "object") throw Error("Jogo inválido.");
     const id = input.id === null ? randomUUID() : gameById(input.id).id;
-    const exe = string(input.exe, 32767);
-    validExe(exe);
     const original = input.id && gameById(id);
+    const exe = string(input.exe,32767,Boolean(original && !original.exe));
+    if (exe) validExe(exe);
     const key = scan.pathKey(exe);
     if (original?.exe !== exe && !selected.has(key)) throw Error("Escolha o executável pelo botão Selecionar.");
     const name = string(input.name, 512, true) || scan.suggest(exe);
@@ -180,10 +153,14 @@ function bind() {
     if (cover && !cached.test(cover) && cover !== original?.cover) cover = await covers.download(cover);
     if (cached.test(cover)) await fs.access(path.join(dir, cover));
     await store.gamesChange(list => {
-      if (list.some(g => g.id !== id && scan.pathKey(g.exe) === key)) throw Error("Esse executável já está na biblioteca.");
+      if (exe && list.some(g => g.id !== id && g.exe && scan.pathKey(g.exe) === key)) throw Error("Esse executável já está na biblioteca.");
       const fields = { id, exe, name, cover };
-      if (original) Object.assign(gameById(id, list), fields);
-      else list.push({ ...fields, lastPlayed: 0, source: "manual" });
+      if (original) {
+        const g=gameById(id,list);
+        g.userEdited={name:g.userEdited?.name || g.name!==name,cover:g.userEdited?.cover || g.cover!==cover};
+        if(exe && exe!==g.exe)g.installed=true;
+        Object.assign(g,fields);
+      } else list.push(migrate({...fields,source:"manual"}));
     });
     emit("library");
   });
@@ -192,19 +169,7 @@ function bind() {
     list.splice(list.indexOf(game), 1);
     return true;
   }));
-  handle("launch", 1, async id => {
-    const { exe } = gameById(id);
-    validExe(exe);
-    if (!(await fs.stat(exe).catch(() => null))?.isFile()) return { missing: true };
-    await new Promise((resolve, reject) => {
-      const child = spawn(exe, [], { cwd: path.dirname(exe), detached: true, stdio: "ignore" });
-      child.once("error", () => reject(Error("O Windows não conseguiu iniciar o jogo.")));
-      child.once("spawn", () => { child.unref(); resolve(); });
-    });
-    await store.gamesChange(list => { const g = list.find(item => item.id === id); if (g) g.lastPlayed = Date.now(); });
-    emit("library");
-    return { missing: false };
-  });
+
   handle("folder-add", 0, async () => {
     const root = await pick(true);
     if (!root) return null;
@@ -255,7 +220,8 @@ async function restoreFolderNames() {
 }
 async function start() {
   store = createStore(dir);
-  covers = createCovers(dir, () => store.settings().key || process.env.STEAMGRIDDB_KEY);
+  const steam=createSteam(dir,()=>net.isOnline());
+  covers = createCovers(dir, () => store.settings().key || process.env.STEAMGRIDDB_KEY,href=>store.games().some(g=>g.source==="Epic" && g.storeCover===href),steam.search);
   await store.ready;
   await restoreFolderNames();
   protocol.handle("gamehub-cover", async req => {
@@ -269,7 +235,11 @@ async function start() {
     } catch { return new Response(null, { status: 404 }); }
   });
   bind();
-  const updater = require("./main/wishlist").bindWishlist({dir,store,covers,window:() => win,handle,emit,string});
+  const ctx={dir,store,covers,window:()=>win,handle,emit,string,steam,gameById,queueCovers};
+  const updater=require("./main/wishlist").bindWishlist(ctx);
+  const enricher=require("./main/genreEnricher").enrich({...ctx,online:()=>net.isOnline()});
+  integrations=require("./main/integrations").integrations(ctx);
+  require("./main/libraryActions").libraryActions({...ctx,enricher});
   Menu.setApplicationMenu(null);
   const appId = app.isPackaged ? "com.gamehub.app" : "com.gamehub.app.dev";
   if (process.platform === "win32") app.setAppUserModelId(appId);
@@ -284,9 +254,10 @@ async function start() {
   }
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   win.webContents.on("will-navigate", e => e.preventDefault());
-  win.once("closed",updater.close);
+  win.once("closed",()=>{updater.close();integrations.close();enricher.close();});
   await win.loadFile(page);
-  updater.start();
+  updater.start();integrations.start();enricher.plan(7000);
+  if(net.isOnline())queueCovers(store.games().filter(g=>!g.cover && !g.userEdited?.cover));
 }
 if (!app.requestSingleInstanceLock()) app.quit();
 else {

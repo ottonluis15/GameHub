@@ -5,7 +5,7 @@ const api = window.api;
 const gameName = $("gameName"), gameCover = $("gameCover"), gameExe = $("gameExe");
 const placeholder = "../assets/default-cover.svg";
 const sources = { manual: "Manual", folder: "Pasta", Steam: "Steam", Epic: "Epic Games", GOG: "GOG" };
-const normalize = text => text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("pt-BR");
+const normalize = GameRules.normalize;
 let games = [], settings = {}, query = "", editing = false;
 let current = null, exe = "", suggestion = "", chosen = "", candidate = "", history = [];
 let epoch = 0, searchTimer, stateVersion = 0, scanText = "", coverText = "";
@@ -46,21 +46,33 @@ function image(img, value) {
     if (img.dataset.source === value) img.src = coverURL(local);
   }).catch(() => {});
 }
-function render() {
+const selectedGames = new Set();
+let shown=0, filtered=[], refreshTimer;
+function render(append=false) {
   const source = $("source").value, mode = $("sort").value;
-  const list = games.filter(g => (!source || g.source === source) && normalize(g.name).includes(query));
-  list.sort((a,b) => mode === "last" ? b.lastPlayed - a.lastPlayed :
-    (mode === "za" ? -1 : 1) * a.name.localeCompare(b.name, "pt-BR", { numeric: true }));
+  const install=$("installed").value, filters=window.libraryView?.filters() || {};
+  if(append!==true) {
+    filtered=games.filter(g=>(!source || g.source===source) && (!install || g.installed===(install==="yes")) &&
+      normalize(g.name).includes(query) && GameRules.matchTags(g,filters));
+    const recent=g=>Math.max(g.lastPlayedAt || 0,g.lastLaunchedAt || 0);
+    filtered.sort((a,b)=>mode==="last" ? recent(b)-recent(a) : mode==="hours" ? (b.playtimeMinutes||0)-(a.playtimeMinutes||0) :
+      (mode==="za"?-1:1)*a.name.localeCompare(b.name,"pt-BR",{numeric:true}));
+  }
+  const start=append===true ? shown : 0;
+  const count=append===true ? shown+48 : Math.max(48,shown);
+  const list=filtered.slice(start,count);
+  shown=start+list.length;
   const fragment = document.createDocumentFragment();
   for (const g of list) {
     const card = node("button"), art = node("span"), img = node("img"), caption = node("span");
     card.className = "card"; art.className = "art"; caption.className = "caption";
-    card.title = (editing ? "Editar " : "Jogar ") + g.name;
+    const launchLabel=g.installed ? "Jogar" : g.source==="Epic" ? "Abrir Epic Games Launcher" : "Instalar";
+    card.title=(editing?"Editar":launchLabel)+" "+g.name;card.classList.toggle("not-installed",!g.installed);
     card.setAttribute("aria-label", card.title);
-    img.alt = ""; img.loading = "lazy";
-    image(img, g.cover);
+    img.alt = ""; img.loading = "lazy"; img.decoding="async";
+    image(img, /^covers\//.test(g.cover) ? g.cover : "");
     art.append(img);
-    const sourceLabel = g.source === "folder" && g.folderName ? g.folderName : sources[g.source] || "Manual";
+    const sourceLabel = (sources[g.source] || "Manual")+(g.folderName ? " · "+g.folderName : "");
     const detail = node("small", editing ? "Editar jogo" : sourceLabel);
     if (!editing) {
       detail.className = "source-label";
@@ -71,12 +83,15 @@ function render() {
       detail.prepend($("edit").querySelector("svg").cloneNode(true));
     }
     caption.append(node("strong", g.name), detail);
+    if(editing)caption.append(node("small",sourceLabel));
+    if (!g.installed) caption.append(node("small","Não instalado · "+launchLabel));
+    if (g.playtimeMinutes>0)caption.append(node("small",(g.playtimeMinutes/60).toLocaleString("pt-BR",{maximumFractionDigits:1})+" h"));
     card.append(art, caption);
     card.onclick = guarded(async () => {
       if (editing) return openEditor(g);
       card.disabled = true;
       try {
-        if ((await api.launch(g.id)).missing) toast("Executável não encontrado. Confira se o disco está conectado.", [
+        if ((await api.library[g.installed?"launch":"install"](g.id)).missing) toast("Executável não encontrado. Confira se o disco está conectado.", [
           ["Relocalizar", async () => { openEditor(g); await chooseExe(); }],
           ["Remover", () => remove(g)] ]);
       } finally { card.disabled = false; }
@@ -84,13 +99,21 @@ function render() {
     if (editing) {
       const group = node("article"), review = node("button","Avaliar este jogo");
       group.className = "wish-card"; review.onclick = guarded(() => editReview(null,g));
-      group.append(card,review); fragment.append(group);
+      const options=node("button","Estado e tags"), select=node("input"), label=node("label","Selecionar");
+      select.type="checkbox";select.checked=selectedGames.has(g.id);select.onchange=()=>{
+        if(select.checked)selectedGames.add(g.id);else selectedGames.delete(g.id);
+        $("bulkCount").textContent=selectedGames.size+" selecionados";
+      };
+      label.prepend(select);options.onclick=guarded(()=>window.libraryView.edit(g.id));
+      group.append(card,label,options,review); fragment.append(group);
     } else fragment.append(card);
   }
-  $("grid").replaceChildren(fragment);
+  if(append===true)$("grid").append(fragment);else $("grid").replaceChildren(fragment);
+  $("moreGames").hidden=shown>=filtered.length;
+  $("bulkBar").hidden=!editing;$("bulkCount").textContent=selectedGames.size+" selecionados";
   $("grid").dataset.columns = settings.columns || 3;
-  $("count").textContent = list.length + (list.length === 1 ? " jogo" : " jogos") + (editing ? " · Selecione um jogo para editar" : "");
-  $("empty").hidden = Boolean(list.length);
+  $("count").textContent = filtered.length + (filtered.length === 1 ? " jogo" : " jogos") + (editing ? " · Selecione um jogo para editar" : "");
+  $("empty").hidden = Boolean(filtered.length);
   $("emptyTitle").textContent = games.length ? "Nenhum jogo encontrado" : "Sua biblioteca começa aqui";
   $("emptyText").textContent = games.length ? "Experimente outro nome ou escolha outra origem." : "Adicione um executável ou importe os jogos instalados no seu PC.";
   $("emptyAction").textContent = games.length ? "Limpar filtros" : "Adicionar primeiro jogo";
@@ -100,11 +123,21 @@ async function refresh() {
   const state = await api.state();
   if (version !== stateVersion) return;
   games = state.games; settings = state.settings;
+  window.dispatchEvent(new Event("gamehub-library"));
+  const valid=new Set(games.map(g=>g.id));for(const id of selectedGames)if(!valid.has(id))selectedGames.delete(id);
   $("version").textContent = "GameHub · versão " + settings.version;
   for (const b of $("columns").children) b.setAttribute("aria-pressed", Number(b.textContent) === settings.columns);
   $("homeGames").textContent = games.length + (games.length === 1 ? " jogo" : " jogos");
   render();
 }
+action("moreGames",()=>render(true));
+new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting) && !$("moreGames").hidden)render(true);},
+  {rootMargin:"300px"}).observe($("moreGames"));
+action("bulkSelect",()=>{for(const g of filtered)selectedGames.add(g.id);render();});
+for(const [id,state] of [["bulkPlayed","played"],["bulkUnplayed","unplayed"],["bulkAuto","auto"]])action(id,async()=>{
+  if(!selectedGames.size)return toast("Selecione ao menos um jogo.");
+  await api.library.bulk([...selectedGames],"state",state);selectedGames.clear();await refresh();
+});
 function show(id) {
   for (const d of document.querySelectorAll("dialog[open]")) d.close();
   $(id).showModal();
@@ -184,7 +217,7 @@ gameName.oninput = () => { invalidate(); image($("preview"), gameCover.value || 
 gameCover.oninput = () => { invalidate(); chosen = gameCover.value.trim(); image($("preview"), chosen); };
 $("gameForm").onsubmit = guarded(async event => {
   event.preventDefault();
-  if (!exe) return toast("Selecione o executável do jogo.");
+  if (!exe && !current) return toast("Selecione o executável do jogo.");
   if (candidate) return toast("Clique em Usar esta capa ou informe outra URL.");
   const token = epoch;
   $("save").disabled = true;
@@ -197,11 +230,11 @@ $("gameForm").onsubmit = guarded(async event => {
 function setSearch(value) {
   $("search").value = $("fixedSearch").value = value;
   clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => { query = normalize(value.trim()); render(); },150);
+  searchTimer = setTimeout(() => { query = normalize(value.trim()); shown=0;render(); },150);
 }
 for (const id of ["search","fixedSearch"]) $(id).oninput = e => setSearch(e.target.value);
-$("source").onchange = $("sort").onchange = render;
-action("emptyAction", () => { if (!games.length) return openEditor(); $("source").value = ""; setSearch(""); });
+$("source").onchange = $("sort").onchange = $("installed").onchange = ()=>{shown=0;render();};
+action("emptyAction", () => { if (!games.length) return openEditor(); $("source").value = $("installed").value = ""; window.libraryView?.clear();setSearch(""); });
 function scrollState() {
   const visible = !$("home").hidden ? false : window.scrollY > 300;
   document.body.classList.toggle("scrolled", visible);
@@ -212,7 +245,7 @@ action("up", () => window.scrollTo({ top: 0, behavior: matchMedia("(prefers-redu
 action("menu", () => show("drawer"));
 action("openGuide", () => show("guide"));
 action("edit", () => {
-  editing = !editing; $("edit").setAttribute("aria-pressed", editing);
+  editing = !editing; if(!editing)selectedGames.clear(); $("edit").setAttribute("aria-pressed", editing);
   $("drawer").close(); render();
 });
 for (let n = 1; n <= 5; n++) {
@@ -255,6 +288,8 @@ for (const key of ["autoPrices","notifyPrices"]) $(key).onchange = guarded(async
 action("config", () => {
   for (const key of ["autoPrices","notifyPrices"]) $(key).checked = settings[key];
   $("keyStatus").textContent = settings.hasKey ? "Chave configurada. Salvar em branco remove a chave local." : "Sem chave. A busca na Steam está disponível.";
+  $("playLimit").value=settings.playLimit;$("spy").checked=settings.steamSpy;
+  $("genreToggle").textContent=settings.genresPaused?"Retomar carregamento de gêneros":"Pausar carregamento de gêneros";
   show("settings");
 });
 $("keyForm").onsubmit = guarded(async e => {
@@ -262,13 +297,16 @@ $("keyForm").onsubmit = guarded(async e => {
   await refresh(); toast("Configurações salvas.");
 });
 api.onUpdate(guarded(async ({ type, data }) => {
-  if (type === "library") return refresh();
+  if (type === "library" || type==="reviews") {
+    if(!refreshTimer) refreshTimer=setTimeout(()=>{refreshTimer=null;guarded(refresh)();},400);
+    return;
+  }
   if (type === "scan") scanText = data ? "Importando · " + data : "";
   if (type === "covers") coverText = data.completed < data.total ? "Buscando capas · " + data.completed + "/" + data.total : "";
   $("workText").textContent = [scanText,coverText].filter(Boolean).join(" · ");
   $("work").hidden = !scanText && !coverText;
 }));
-window.GameHub = { $,node,guarded,action,toast,image,show,normalize,setSearch };
+window.GameHub = { $,node,guarded,action,toast,image,show,normalize,setSearch,refresh,games:()=>games,settings:()=>settings,render:()=>{shown=0;render();} };
 guarded(async () => {
   await refresh(); scrollState();
   if (settings.guideSeen === false) {

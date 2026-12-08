@@ -12,7 +12,7 @@ function appId(id) {
   if (!Number.isSafeInteger(id) || id <= 0) throw Error("ID da Steam inválido.");
   return id;
 }
-const normalize = name => name.normalize("NFD").replace(/\p{M}/gu, "").trim().toLowerCase().replace(/\s+/g, " ");
+const {normalize} = require("../shared/roulette");
 function field(value, max) {
   if (typeof value !== "string" || value.includes("\0")) throw Error("Campo de texto inválido.");
   return value.trim().slice(0,max);
@@ -63,4 +63,3 @@ function save(list,raw,id) {
   return item;
 }
 module.exports = { url, appId, normalize, portable, fresh, duplicate, get, save };
-

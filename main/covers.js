@@ -2,13 +2,15 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 const { createHash, randomUUID } = require("node:crypto");
 const { score } = require("./scanner");
+const {artworkURL}=require("./artwork");
 const cached = /^covers\/[a-f0-9]{64}\.(jpg|png|webp)$/;
 const bytesLimit = 12 * 1024 * 1024;
 function normalizeTitle(value) {
   return value.replace(/[®™©]/g, "").normalize("NFKC").replace(/\b(?:v(?:ersion)?\.?\s*\d+(?:\.\d+)*|\d+(?:\.\d+)+|(?:game of the year|definitive|standard|deluxe|ultimate|complete|special|enhanced|collector.s)?\s*edition)\b/gi, " ").replace(/[._]+/g, " ").replace(/\s+/g, " ").trim();
 }
-function createCovers(dir, getKey) {
+function createCovers(dir, getKey, legendary,searchSteam) {
   let active = 0;
+  const approved=url=>artworkURL(url,{gridKey:Boolean(getKey()),legendary});
   const waiting = [];
   // As buscas manuais e automáticas compartilham os três lugares.
   async function request(url, options, read) {
@@ -17,7 +19,7 @@ function createCovers(dir, getKey) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 8000);
     try {
-      let target = new URL(url);
+      let target = new URL(approved(url));
       for (let hops = 0; hops < 4; hops++) {
         const response = await fetch(target.href, { ...options, redirect: "manual", signal: controller.signal });
         if (response.ok) return await read(response);
@@ -26,7 +28,7 @@ function createCovers(dir, getKey) {
         const next = new URL(location, target);
         if (next.protocol !== "https:" || next.username || next.password || (options?.headers && next.origin !== target.origin)) break;
         await response.body?.cancel();
-        target = next;
+        target = new URL(approved(next.href));
       }
       throw Error("Não foi possível baixar a imagem ou consultar a loja.");
     } finally {
@@ -66,7 +68,7 @@ function createCovers(dir, getKey) {
     } finally { await fs.rm(tmp, { force: true }).catch(() => {}); }
     return relative;
   }
-  async function search(title, excluded = [], steamId, portable = false) {
+  async function search(title, excluded = [], steamId, portable = false, background=false) {
     const term = normalizeTitle(title) || title;
     async function tryImages(urls) {
       for (const url of urls) {
@@ -78,18 +80,19 @@ function createCovers(dir, getKey) {
     }
     async function steamArt(id) {
       if (!/^\d+$/.test(String(id))) return;
-      const root = "https://cdn.akamai.steamstatic.com/steam/apps/" + id + "/";
-      return tryImages(["library_600x900.jpg","portrait/capsule_616x353.jpg","capsule_616x353.jpg","header.jpg"].map(f => root + f));
+      const root = "https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/" + id + "/";
+      return tryImages(["library_600x900.jpg","header.jpg"].map(f => root + f));
     }
     if (steamId) {
       const cover = await steamArt(steamId);
       if (cover) return cover;
+      return "";
     }
     const rank = list => list.map(item => ({ item, rank: score(term, normalizeTitle(item.name || "")) }))
       .filter(hit => hit.rank >= 0.45).sort((a,b) => b.rank - a.rank).slice(0,3).map(hit => hit.item);
     try {
-      const result = await json("https://store.steampowered.com/api/storesearch/?l=portuguese&cc=br&term=" + encodeURIComponent(term));
-      for (const item of rank(result.items || [])) {
+      const hits = await searchSteam(term,undefined,background);
+      for (const item of rank(hits)) {
         if (String(item.id) === String(steamId)) continue;
         const cover = await steamArt(item.id);
         if (cover) return cover;

@@ -1,5 +1,13 @@
 # Histórico de mudanças
 
+## GameHub v1.6.0
+
+- **Roleta de jogos.** Sorteie o próximo jogo entre os que ainda não jogou. Filtre por loja, instalação, gênero ou tag, salve presets e consulte os últimos 20 sorteios. Você também pode incluir ou excluir jogos manualmente e evitar repetições na sessão.
+- **Biblioteca Steam.** Sincronize jogos instalados e não instalados usando seu SteamID64 ou link de perfil. Veja as horas jogadas e abra ou instale jogos pelo cartão.
+- **Epic e GOG.** Os jogos instalados continuam sendo detectados localmente. Com o Legendary autenticado, a Biblioteca também inclui os jogos da sua conta Epic.
+- **Gêneros e tags.** Os gêneros da Steam carregam em segundo plano. Crie e gerencie suas próprias tags, combine filtros na Biblioteca e na Roleta e ative as tags da comunidade do SteamSpy se desejar.
+- **Bibliotecas grandes.** Os cartões carregam em lotes e podem ser ordenados por tempo de jogo. Sincronizar novamente preserva suas edições e mantém na lista os jogos desinstalados.
+
 ## GameHub v1.5.0
 
 ### Avaliações

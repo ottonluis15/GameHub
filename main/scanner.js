@@ -3,6 +3,7 @@ const path = require("node:path");
 const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
 const exec = promisify(execFile);
+const {manifest} = require("./integrations/epic");
 const clean = s => s.replace(/[._]+/g, " ").replace(/\s+/g, " ").trim();
 const norm = s => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "");
 const pathKey = p => path.win32.normalize(p).toLowerCase().replace(/\\$/, "");
@@ -30,11 +31,12 @@ function score(a, b) {
 async function entries(dir) {
   return fs.readdir(dir, { withFileTypes: true }).catch(() => []);
 }
-async function mainExe(dir, name) {
+async function mainExe(dir, name,signal) {
   if (inDependencyFolder(dir)) return;
   let best;
   async function visit(folder, depth) {
     for (const entry of await entries(folder)) {
+      signal?.throwIfAborted();
       const file = path.join(folder, entry.name);
       if (entry.isDirectory() && depth < 3 && !dependencyFolder.test(entry.name)) await visit(file, depth + 1);
       if (!entry.isFile() || !isGameExe(entry.name)) continue;
@@ -60,13 +62,13 @@ async function folder(dir, progress) {
     const name = entry.isDirectory() ? clean(entry.name) : path.parse(entry.name).name;
     const exe = entry.isDirectory() ? await mainExe(file, name) :
       entry.isFile() && isGameExe(entry.name) ? file : null;
-    if (exe) found.push({ name, exe, source: "folder", folderName });
+    if (exe) found.push({ name, exe, source: "manual", installed:true, folderName });
   }
   return found;
 }
-async function registry(args) {
+async function registry(args,signal) {
   try {
-    const { stdout } = await exec("reg.exe", ["query", ...args], { windowsHide: true, timeout: 12000, maxBuffer: 8 * 1024 * 1024 });
+    const { stdout } = await exec("reg.exe", ["query", ...args], { signal,windowsHide: true, timeout: 12000, maxBuffer: 8 * 1024 * 1024 });
     return stdout;
   } catch { return ""; }
 }
@@ -82,8 +84,8 @@ async function manifests(dir, pattern, parse, progress) {
   }
   return found;
 }
-async function steam(progress) {
-  const reg = await registry(["HKCU\\Software\\Valve\\Steam", "/v", "SteamPath"]);
+async function steam(progress,signal) {
+  const reg = await registry(["HKCU\\Software\\Valve\\Steam", "/v", "SteamPath"],signal);
   const root = reg.match(/SteamPath\s+REG_SZ\s+([^\r\n]+)/i)?.[1].trim() ||
     path.join(process.env["ProgramFiles(x86)"] || "C:/Program Files (x86)", "Steam");
   const roots = new Set([root]);
@@ -97,23 +99,24 @@ async function steam(progress) {
     const apps = path.join(lib, "steamapps");
     games.push(...await manifests(apps, /^appmanifest_\d+\.acf$/i, async raw => {
       const values = Object.fromEntries(Array.from(raw.matchAll(/"([^"]+)"\s*"([^"]*)"/g), m => [m[1], m[2]]));
-      if (!values.installdir || !values.name) return;
-      const exe = await mainExe(path.join(apps, "common", values.installdir), values.name);
-      if (exe) return { name: values.name, exe, steamId: values.appid, source: "Steam" };
+      if (!values.installdir || !values.name || path.basename(values.installdir)!==values.installdir || values.installdir==="..") return;
+      if(values.StateFlags && !(Number(values.StateFlags)&4))return;
+      const exe = await mainExe(path.join(apps, "common", values.installdir), values.name,signal);
+      const steamAppId = Number(values.appid);
+      if (Number.isSafeInteger(steamAppId) && steamAppId > 0 && (exe || (await fs.stat(path.join(apps,"common",values.installdir)).catch(()=>null))?.isDirectory()))
+        return {name:values.name,exe:exe || "",steamAppId,installed:true,source:"Steam"};
     }, progress));
   }
   return games;
 }
 function epic(progress) {
   return manifests(path.join(process.env.ProgramData || "C:/ProgramData", "Epic/EpicGamesLauncher/Data/Manifests"), /\.item$/i, async raw => {
-    const item = JSON.parse(raw);
-    if (!item.DisplayName || !item.InstallLocation || !item.LaunchExecutable) return;
-    const exe = path.resolve(item.InstallLocation, item.LaunchExecutable);
-    if (isGameExe(path.basename(exe)) && !inDependencyFolder(path.dirname(exe)) && (await fs.stat(exe)).isFile()) return { name: item.DisplayName, exe, source: "Epic" };
+    const item = manifest(JSON.parse(raw));
+    if (item && (await fs.stat(item.exe).catch(()=>null))?.isFile()) return item;
   }, progress);
 }
-async function gog(progress) {
-  const reg = await registry(["HKLM\\SOFTWARE\\WOW6432Node\\GOG.com\\Games", "/s"]);
+async function gog(progress,signal) {
+  const reg = await registry(["HKLM\\SOFTWARE\\WOW6432Node\\GOG.com\\Games", "/s"],signal);
   const found = [];
   for (const block of reg.split(/^HKEY_/m)) {
     const fields = Object.fromEntries(Array.from(block.matchAll(/^\s*(gameName|path|exe)\s+REG_SZ\s+([^\r\n]+)/gmi), m => [m[1].toLowerCase(), m[2].trim()]));
@@ -121,8 +124,8 @@ async function gog(progress) {
     progress(fields.gamename);
     const candidate = fields.exe && path.resolve(fields.path, fields.exe.replace(/^"|"$/g, ""));
     const valid = candidate && isGameExe(path.basename(candidate)) && !inDependencyFolder(path.dirname(candidate)) && (await fs.stat(candidate).catch(() => null))?.isFile();
-    const exe = valid ? candidate : await mainExe(fields.path, fields.gamename);
-    if (exe) found.push({ name: fields.gamename, exe, source: "GOG" });
+    const exe = valid ? candidate : await mainExe(fields.path, fields.gamename,signal);
+    if (exe) found.push({ name: fields.gamename, exe, installed:true, gogGameId:block.split(/\r?\n/)[0].match(/\\(\d+)$/)?.[1], source: "GOG" });
   }
   return found;
 }

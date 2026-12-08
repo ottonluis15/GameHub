@@ -60,7 +60,7 @@ function renderReviews() {
 }
 async function refreshReviews() {
   const version = ++reviewVersion, list = await journal.list();
-  if (version === reviewVersion) { reviewItems = list; renderReviews(); }
+  if (version === reviewVersion) { reviewItems = list; renderReviews(); if (window.libraryView) await Hub.refresh(); }
 }
 function setReviewSearch(value) {
   $("reviewSearch").value = value;

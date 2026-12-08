@@ -47,7 +47,7 @@ function selectGame(name,cover,steamId,libraryId) {
   linkedSteam = steamId || null; linkedLibrary = libraryId || null;
   $("reviewHits").replaceChildren();
 }
-function fromLibrary(game) { selectGame(game.name,game.cover,Number(game.steamId) || null,game.id); }
+function fromLibrary(game) { selectGame(game.name,game.cover,Number(game.steamAppId || game.steamId) || null,game.id); }
 function editReview(item = null,game = null) {
   editorVersion++; editingReview = item; reviewForm.reset();
   selectGame(item?.name || "",item?.cover || "",item?.steamAppId,item?.libraryGameId);

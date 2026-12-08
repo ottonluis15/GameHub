@@ -1,11 +1,10 @@
-const {createSteam} = require("./steamStore");
 const {transfer} = require("./transfer");
 const {url, get, save} = require("./wishlistStore");
 const {createUpdater,recordPrice} = require("./priceUpdater");
 const reviews = require("./reviewsStore");
 const {shell,dialog,net,Notification} = require("electron");
-function bindWishlist({dir,store,covers,window,handle,emit,string}) {
-  const steam = createSteam(dir,() => net.isOnline());
+function bindWishlist({dir,store,covers,window,handle,emit,string,steam}) {
+
   const files = transfer(dir,store,dialog,window);
   const pending = new Map();
   let workers = 0;
@@ -21,7 +20,7 @@ function bindWishlist({dir,store,covers,window,handle,emit,string}) {
         pending.delete(id);
         try {
           const found = item.cover ? {cover:item.cover,coverLocal:await covers.remote(item.cover)} :
-            await covers.search(item.name,[],item.steamAppId,true);
+            await covers.search(item.name,[],item.steamAppId,true,true);
           if (!found) continue;
           await store[type+"Change"](list => {
             const current = list.find(g => g.id === id);
@@ -126,4 +125,3 @@ function bindWishlist({dir,store,covers,window,handle,emit,string}) {
   return updater;
 }
 module.exports = {bindWishlist};
-
