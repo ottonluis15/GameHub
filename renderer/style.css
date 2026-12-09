@@ -13,7 +13,15 @@ button, input, select { font: inherit; color: inherit }
 button, select, input { border: 1px solid var(--edge); border-radius: 9px; background: var(--panel); padding: 9px 13px }
 button { cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: var(--s); transition: background .16s, border-color .16s }
 button:hover, select:hover { background: var(--hover); border-color: #5b746a }
-button:disabled { opacity: .55; cursor: wait }
+button:disabled { opacity: .55; cursor: not-allowed }
+button.busy { cursor: progress }
+.heading { flex-wrap:wrap }
+.dialog-head h2 { min-width:0; overflow-wrap:anywhere }
+.dialog-head > button { flex-shrink:0 }
+.tools { flex-wrap:wrap }
+.tools .search { flex:1 1 220px }
+dialog :is(input,select,textarea),fieldset { min-width:0; max-width:100% }
+.actions button { overflow-wrap:anywhere; max-width:100% }
 :focus-visible { outline: 2px solid var(--mint); outline-offset: 3px }
 svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none }
 h1,h2,h3,p { margin: 0 }
@@ -105,5 +113,5 @@ footer.actions { justify-content: flex-end; margin-top: 24px }
 #work { top: 64px; display: flex; align-items: center; gap: 10px; pointer-events: none }
 .spinner, button.busy::before { content: ""; width: 14px; height: 14px; border: 2px solid var(--edge); border-top-color: var(--mint); border-radius: 50%; animation: spin .7s linear infinite; flex: none }
 @keyframes spin { to { transform: rotate(360deg) } }
-@media(max-width:760px) { .tools { flex-wrap: wrap } .tools .search { flex-basis: 100% } .caption { padding: 8px } }
-@media(prefers-reduced-motion:reduce) { *, *::before { animation-duration: .01ms !important; transition-duration: .01ms !important } }
+@media (max-width:760px) { .tools { flex-wrap: wrap } .tools .search { flex-basis: 100% } .caption { padding: 8px } }
+@media (prefers-reduced-motion:reduce) { *, *::before { animation-duration: .01ms !important; transition-duration: .01ms !important } }

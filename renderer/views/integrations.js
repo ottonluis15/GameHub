@@ -11,10 +11,14 @@ function epicStatus(s){
   $("accountEpicStatus").textContent=s.found?"Legendary encontrado (versão "+s.version+") · "+(s.authenticated?"autenticado":"não autenticado"):"Legendary não encontrado";
   $("epicGuide").hidden=s.authenticated===true;
 }
-action("openAccounts",async()=>{
+async function openAccounts(section){
   show("accounts");$("accountEpicStatus").textContent="Verificando Legendary…";
+  if(section)$(section).focus();
   await Promise.all([steamStatus(),accountsApi.epicStatus().then(epicStatus)]);
-});
+}
+action("openAccounts",()=>openAccounts());
+action("guideSteam",()=>openAccounts("steamSection"));
+action("guideEpic",()=>openAccounts("epicSection"));
 $("accounts").addEventListener("close",()=>{$("steamKey").value="";});
 action("steamSave",async()=>{
   const persistent=await accountsApi.steamSave($("steamProfile").value,$("steamKey").value,$("steamAuto").checked);

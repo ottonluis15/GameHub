@@ -3,6 +3,7 @@
 ## GameHub v1.6.0
 
 - **Roleta de jogos.** Sorteie o próximo jogo entre os que ainda não jogou. Filtre por loja, instalação, gênero ou tag, salve presets e consulte os últimos 20 sorteios. Você também pode incluir ou excluir jogos manualmente e evitar repetições na sessão.
+- **Guia da Roleta.** Abra **Como usar** para aprender a sortear e trazer jogos da Steam ou da Epic. A roda, os filtros e o histórico se ajustam à largura da janela. Quando nenhum jogo pode ser sorteado, a Roleta explica o motivo e oferece a próxima ação.
 - **Biblioteca Steam.** Sincronize jogos instalados e não instalados usando seu SteamID64 ou link de perfil. Veja as horas jogadas e abra ou instale jogos pelo cartão.
 - **Epic e GOG.** Os jogos instalados continuam sendo detectados localmente. Com o Legendary autenticado, a Biblioteca também inclui os jogos da sua conta Epic.
 - **Gêneros e tags.** Os gêneros da Steam carregam em segundo plano. Crie e gerencie suas próprias tags, combine filtros na Biblioteca e na Roleta e ative as tags da comunidade do SteamSpy se desejar.

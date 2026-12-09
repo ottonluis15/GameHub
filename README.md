@@ -46,7 +46,9 @@ A Epic detecta os jogos instalados pelos manifestos locais. Para incluir a bibli
 
 ### Escolher o próximo jogo
 
-Abra **Roleta** na tela inicial, ajuste os filtros e clique em **Girar**. Por padrão, participam os jogos marcados como não jogados. O GameHub considera um jogo jogado quando ele atinge 30 minutos na Steam, é iniciado pelo launcher ou recebe uma avaliação. O limite de minutos é configurável. Use **Gerenciar roleta** para incluir ou excluir jogos individualmente, salve os filtros como preset e consulte os últimos 20 sorteios.
+Para o primeiro sorteio, abra **Roleta → Como usar**. O guia mostra como escolher os jogos e dá acesso direto às configurações da Steam e da Epic. Você pode começar só com os jogos instalados ou sincronizar a biblioteca da conta.
+
+Na **Roleta**, ajuste os filtros e clique em **Girar**. Por padrão, participam os jogos marcados como não jogados. O GameHub considera um jogo jogado quando ele atinge 30 minutos na Steam, é iniciado pelo launcher ou recebe uma avaliação. O limite de minutos é configurável. Use **Gerenciar roleta** para incluir ou excluir jogos individualmente, salve os filtros como preset e consulte os últimos 20 sorteios.
 
 Na Biblioteca e na Roleta, combine gêneros e tags pelos modos **Qualquer uma** ou **Todas**. Os gêneros da Steam carregam em segundo plano. As tags da comunidade do SteamSpy são opcionais. Para adicionar suas próprias tags ou alterar a marcação de jogado, abra **Estado e tags** no modo edição.
 

@@ -9,33 +9,87 @@ function applyFilters(f={}){
   wheelTags.set(f);$("wheelSource").value=f.source || "";$("onlyInstalled").checked=Boolean(f.onlyInstalled);
   $("includePlayed").checked=Boolean(f.includePlayed);$("noRepeat").checked=f.noRepeat!==false;refreshWheel();
 }
+const labelCache=new Map();
+function wheelLabel(name,width){
+  const key=width+"|"+name;
+  if(labelCache.has(key))return labelCache.get(key);
+  let label=name;
+  if(ctx.measureText(name).width>width){
+    const chars=Array.from(name);
+    let lo=0,hi=chars.length;
+    while(lo<hi){
+      const mid=Math.ceil((lo+hi)/2);
+      if(ctx.measureText(chars.slice(0,mid).join("")+"…").width<=width)lo=mid;
+      else hi=mid-1;
+    }
+    label=chars.slice(0,lo).join("")+"…";
+  }
+  if(labelCache.size>=96)labelCache.clear();
+  labelCache.set(key,label);
+  return label;
+}
 function paintWheel(){
-  const r=canvas.width/2;ctx.clearRect(0,0,canvas.width,canvas.height);
+  const r=canvas.width/2;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  if(!slices.length)return;
   ctx.save();ctx.translate(r,r);
-  if(!slices.length){ctx.fillStyle="#263332";ctx.beginPath();ctx.arc(0,0,r-5,0,tau);ctx.fill();}
-  const step=tau/slices.length;
+  const step=tau/slices.length, single=slices.length===1;
+  ctx.font="600 22px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";
   slices.forEach((g,i)=>{
     const a=-Math.PI/2+angle+i*step;
     ctx.fillStyle="hsl("+((i*137.508+155)%360)+" 42% "+(27+(i%3)*3)+"%)";
-    ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,r-5,a,a+step);ctx.closePath();ctx.fill();
+    ctx.beginPath();if(!single)ctx.moveTo(0,0);
+    ctx.arc(0,0,r-5,a,a+step);ctx.closePath();ctx.fill();
     ctx.strokeStyle="#cedbd6";ctx.lineWidth=1.2;ctx.stroke();
-    ctx.save();ctx.rotate(a+step/2);ctx.translate(r*.64,0);
-    if(Math.cos(a+step/2)<0)ctx.rotate(Math.PI);
-    ctx.fillStyle="#fff";ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="600 18px system-ui";
-    ctx.fillText(g.name.length>20?g.name.slice(0,19)+"…":g.name,0,0,r*.63);ctx.restore();
+    ctx.save();
+    if(single){
+      ctx.translate(0,-r*.42);
+    } else {
+      ctx.rotate(a+step/2);ctx.translate(r*.62,0);
+      if(Math.cos(a+step/2)<0)ctx.rotate(Math.PI);
+    }
+    ctx.fillStyle="#fff";
+    ctx.fillText(wheelLabel(g.name,r*(single?1.45:.65)),0,0);ctx.restore();
   });
   ctx.fillStyle="#14211f";ctx.beginPath();ctx.arc(0,0,r*.095,0,tau);ctx.fill();ctx.restore();
 }
 function poolFor(f){return Hub.games().filter(g=>GameRules.eligible(g,f,seen));}
+function openGuide(){show("wheelGuide");}
+action("wheelHelp",openGuide);
+
+function updateEmptyState(f) {
+  const empty=!pool.length;
+  $("emptyWheel").hidden=!empty || holdWheel;
+  $("wheelFrame").hidden=empty && !animation && !holdWheel;
+  $("resetSession").disabled=!seen.size;
+  if(!empty)return;
+  const games=Hub.games();
+  let message, label, next;
+  if(!games.length){
+    message="Sua biblioteca ainda está vazia. Adicione um jogo ou sincronize sua conta para começar.";
+    label="Ver como adicionar jogos"; next=openGuide;
+  } else if(f.noRepeat && seen.size && games.some(g=>GameRules.eligible(g,{...f,noRepeat:false}))){
+    message="Todos os jogos desta seleção já saíram nesta sessão.";
+    label="Recomeçar o sorteio"; next=()=>{seen.clear();refreshWheel();};
+  } else if(!f.includePlayed && games.some(g=>GameRules.eligible(g,{...f,includePlayed:true},seen))){
+    message="Os jogos disponíveis nesta seleção já estão marcados como jogados.";
+    label="Incluir jogados"; next=()=>{$("includePlayed").checked=true;refreshWheel();};
+  } else if(f.source || f.tags.length || f.onlyInstalled){
+    message="Nenhum jogo atende aos filtros atuais."; label="Limpar filtros"; next=()=>applyFilters();
+  } else {
+    message="Não há jogos disponíveis para este sorteio."; label="Revisar participação"; next=()=>openManager();
+  }
+  $("poolEmpty").textContent=message;$("emptyWheelAction").textContent=label;$("emptyWheelAction").onclick=guarded(next);
+}
 function refreshWheel(){
   const f=wheelFilters();pool=poolFor(f);const n=pool.length;
   $("homePool").textContent=n+(n===1?" jogo elegível":" jogos elegíveis");
   $("poolCount").textContent=n+(n===1?" jogo na roleta":" jogos na roleta");
-  $("poolEmpty").textContent=n?"":Hub.games().length && Hub.games().every(g=>g.playState==="played") && !f.includePlayed?
-    "Todos os jogos estão marcados como jogados. Inclua jogados ou gerencie a roleta.":"Nenhum jogo atende aos filtros. Limpe os filtros ou o histórico da sessão.";
+  updateEmptyState(f);
   $("spin").disabled=!n || Boolean(animation);
+  $("spin").hidden=!n && !animation;
   if(!animation && !holdWheel && currentView==="roulette"){slices=pool.slice(0,24);angle=0;paintWheel();}
-  $("wheelSample").textContent=n>24?"Roda mostra uma amostra; o sorteio considera todos os "+n+" jogos.":"";
+  $("wheelSample").textContent=n>24?"A roda exibe 24 títulos. O sorteio considera todos os "+n+" jogos.":"";
   if(currentView==="roulette")renderPresets();
   if($("wheelManager").open)renderManager();
 }
@@ -73,12 +127,16 @@ for(const [id,include] of [["managerInclude",true],["managerExclude",false]])act
   const ids=managerList().map(g=>g.id);
   if(ids.length)confirmWish((include?"Incluir ":"Excluir ")+ids.length+" jogos?",tabs[tab],async()=>{await membership(ids,include);openManager();});
 });
-action("managerClear",()=>confirmWish("Limpar todos os overrides?","A participação volta a seguir o estado de cada jogo.",async()=>{
+action("managerClear",()=>confirmWish("Restaurar a participação automática de todos os jogos?","A participação volta a seguir o estado de cada jogo.",async()=>{
   const ids=Hub.games().filter(g=>g.rouletteOverride).map(g=>g.id);
   if(ids.length)await window.api.library.bulk(ids,"override",null);await Hub.refresh();openManager();
 }));
 async function fetchDiary(){[presets,historyRows]=await Promise.all([wheelApi.presets(),wheelApi.history()]);renderPresets();
-  $("wheelHistory").replaceChildren(...historyRows.map(h=>node("li",h.name+" · "+stamp.format(h.at))));
+  $("historyEmpty").hidden=Boolean(historyRows.length);$("historyClear").hidden=!historyRows.length;
+  $("wheelHistory").replaceChildren(...historyRows.map(h=>{
+    const row=node("li"),time=node("time",stamp.format(h.at));
+    time.dateTime=new Date(h.at).toISOString();row.append(node("span",h.name),time);return row;
+  }));
 }
 function renderPresets(){
   const list=$("presetList");list.replaceChildren();
@@ -111,20 +169,28 @@ async function result(g){
   button("Excluir da roleta",async()=>{await window.api.library.update(g.id,"override","exclude");$("wheelResult").close();await Hub.refresh();}),
   button("Já joguei",async()=>{await window.api.library.update(g.id,"state","played");$("wheelResult").close();await Hub.refresh();}));
   if(g.steamAppId)actions.append(button("Ver detalhes",()=>openDetails(g,false,false,true)));
+  actions.firstElementChild.classList.add("primary");
+  const again=actions.children[1];
+  again.disabled=!poolFor(wheelFilters()).length;
+  if(again.disabled)again.title="Nenhum outro jogo disponível nesta seleção.";
   await fetchDiary();if(currentView==="roulette"){show("wheelResult");actions.querySelector("button").focus();}
+}
+function lockSpin(locked){
+  $("wheelControls").inert=locked;
+  for(const id of ["wheelHelp","manageWheel","historyClear"])$(id).disabled=locked;
 }
 async function finish(){
   if(!animation)return;
   const current=animation;animation=null;holdWheel=true;cancelAnimationFrame(frame);
   angle=current.end;paintWheel();$("skipSpin").hidden=true;
-  try{await result(current.winner);}finally{holdWheel=$("wheelResult").open;refreshWheel();}
+  try{await result(current.winner);}finally{lockSpin(false);holdWheel=$("wheelResult").open;refreshWheel();}
 }
 async function spin(){
   if(animation || !pool.length)return;
   holdWheel=false;
   const {winner,slices:sample,target}=GameRules.draw(pool);slices=sample;
   const end=tau*5+tau-(target+.5)*tau/slices.length;
-  animation={winner,end};angle=0;$("spin").disabled=true;
+  animation={winner,end};lockSpin(true);angle=0;$("spin").disabled=true;
   if(sample.length===1 || matchMedia("(prefers-reduced-motion: reduce)").matches)return finish();
   $("skipSpin").hidden=false;const start=performance.now();
   function step(now){if(!animation)return;const t=Math.min(1,(now-start)/5000);
@@ -137,7 +203,7 @@ $("wheelResult").addEventListener("close",()=>{holdWheel=false;refreshWheel();})
 action("spin",spin);action("skipSpin",finish);
 window.addEventListener("gamehub-library",refreshWheel);
 window.addEventListener("gamehub-navigation",()=>{
-  if(currentView!=="roulette"){cancelAnimationFrame(frame);animation=null;$("skipSpin").hidden=true;}
+  if(currentView!=="roulette"){lockSpin(false);cancelAnimationFrame(frame);animation=null;$("skipSpin").hidden=true;}
   refreshWheel();if(currentView==="roulette")guarded(fetchDiary)();
 });
 refreshWheel();

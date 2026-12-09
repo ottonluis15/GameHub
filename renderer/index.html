@@ -60,21 +60,35 @@
     <select id="reviewSort" aria-label="Ordenar avaliações"><option value="recent">Atualizados recentemente</option><option value="high">Maior nota</option><option value="low">Menor nota</option><option value="az">A–Z</option></select></div>
     <section id="reviewGrid" aria-label="Avaliações"></section><section id="reviewEmpty"><h2></h2><button id="reviewEmptyAdd">Avaliar um jogo</button></section>
   </main>
-  <main data-view="roulette" hidden><div class="heading"><h1 tabindex="-1">Roleta</h1><button id="manageWheel">Gerenciar roleta</button></div>
-    <div class="wheel-layout"><section class="wheel-stage" aria-label="Roda de jogos"><div class="wheel-pointer" aria-hidden="true"></div>
-      <canvas id="wheel" width="720" height="720" aria-label="Roda de jogos. Consulte a lista em Gerenciar roleta."></canvas>
-      <p id="wheelSample"></p></section>
-    <section class="wheel-controls"><h2 id="poolCount"></h2><p id="poolEmpty" role="status"></p>
-      <div class="actions"><button class="primary" id="spin">Girar</button><button id="skipSpin" hidden>Pular animação</button></div>
+  <main data-view="roulette" hidden>
+    <div class="heading"><h1 tabindex="-1">Roleta</h1>
+      <div class="actions"><button id="wheelHelp">Como usar</button><button id="manageWheel">Gerenciar roleta</button></div>
+    </div>
+    <div class="wheel-layout">
+      <section class="wheel-stage" aria-labelledby="poolCount">
+        <h2 id="poolCount"></h2>
+        <div class="wheel-frame" id="wheelFrame">
+          <div class="wheel-pointer" aria-hidden="true"></div>
+          <canvas id="wheel" width="720" height="720" aria-label="Roda de jogos. Consulte os títulos em Gerenciar roleta."></canvas>
+        </div>
+        <div id="emptyWheel"><p id="poolEmpty" role="status"></p><button id="emptyWheelAction"></button></div>
+        <p id="wheelSample"></p>
+        <div class="wheel-buttons"><button class="primary" id="spin">Girar</button><button id="skipSpin" hidden>Pular animação</button></div>
+      </section>
+      <section class="wheel-controls" id="wheelControls" aria-label="Configuração do sorteio">
+      <div class="panel-heading"><h2>Filtros</h2><button id="resetFilters">Limpar filtros</button></div>
       <label>Origem<select id="wheelSource"><option value="">Todas as origens</option><option>Steam</option><option>Epic</option><option>GOG</option><option value="manual">Manual</option></select></label>
       <label><input type="checkbox" id="onlyInstalled"> Somente instalados</label>
       <label><input type="checkbox" id="includePlayed"> Incluir jogados</label>
       <label><input type="checkbox" id="noRepeat" checked> Não repetir jogos já sorteados nesta sessão</label>
       <details><summary>Gêneros e tags</summary><div id="wheelTags"></div></details>
-      <div class="actions"><button id="resetFilters">Limpar filtros</button><button id="resetSession">Limpar histórico da sessão</button></div>
+      <button id="resetSession">Reiniciar sorteios da sessão</button>
       <details><summary>Presets de filtros</summary><label>Nome do preset<input id="presetName" maxlength="60"></label>
       <button id="presetSave">Salvar filtros atuais</button><div id="presetList"></div></details>
-    </section></div><section><h2>Últimos sorteios</h2><ol id="wheelHistory"></ol><button id="historyClear">Limpar histórico</button></section></main>
+    </section></div>
+    <section class="wheel-history"><div class="panel-heading"><h2>Últimos sorteios</h2><button id="historyClear" hidden>Limpar histórico</button></div>
+      <p id="historyEmpty">Seus sorteios aparecem aqui depois de girar a roda.</p><ol id="wheelHistory"></ol>
+    </section></main>
   <div id="compact" class="compact" inert><label class="search"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-search"/></svg><input id="fixedSearch" type="search" aria-label="Buscar jogo" placeholder="Buscar jogo..." autocomplete="off"></label></div>
   <button id="up" class="up" inert aria-label="Subir ao início"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-up"/></svg></button>
   <dialog id="drawer" aria-labelledby="drawerTitle">
@@ -139,12 +153,35 @@
     <button type="button" id="reviewToday" hidden>Usar a data de hoje</button>
     <label>Resenha<textarea id="reviewText" rows="5" maxlength="5000"></textarea></label><small id="reviewCounter"></small>
     <button class="primary">Salvar</button></form></dialog>
+  <dialog id="wheelGuide" aria-labelledby="wheelGuideTitle">
+    <div class="dialog-head"><h2 id="wheelGuideTitle">Como usar a Roleta</h2><button data-close autofocus>Fechar</button></div>
+    <details open><summary>Sortear o próximo jogo</summary>
+      <ol><li>Adicione jogos à <strong>Biblioteca</strong> ou sincronize uma loja. A Roleta começa com os jogos marcados como não jogados.</li>
+      <li>Escolha a origem, os gêneros ou as tags. Marque <strong>Somente instalados</strong> para sortear algo que já está no PC. Em <strong>Gerenciar roleta</strong>, você pode incluir um jogo já jogado ou retirar um título do sorteio.</li>
+      <li>Clique em <strong>Girar</strong>. Com mais de 24 jogos, a roda exibe uma amostra e todos os elegíveis participam. No resultado, escolha jogar, instalar ou abrir a loja.</li></ol>
+      <p>Se todos já saíram, use <strong>Reiniciar sorteios da sessão</strong>. Os últimos 20 sorteios continuam no histórico.</p>
+    </details>
+    <details><summary>Trazer meus jogos da Steam</summary>
+      <ol><li>Abra a configuração abaixo. Use <strong>Como obter</strong> para acessar a página oficial da chave de API. Cole sua chave no campo do GameHub.</li>
+      <li>Informe seu SteamID64 ou link do perfil. Clique em <strong>Testar conexão</strong>, depois em <strong>Salvar configuração</strong> e <strong>Sincronizar agora</strong>.</li>
+      <li>Se a Steam não devolver os jogos, confira a visibilidade de <strong>Meu perfil</strong> e <strong>Detalhes do jogo</strong>. Para sincronizar a conta, eles precisam estar públicos durante a consulta. Você também pode importar só os instalados na Biblioteca, pelo menu <strong>Importar das lojas</strong>.</li></ol>
+      <button id="guideSteam">Abrir configuração da Steam</button>
+    </details>
+    <details><summary>Trazer meus jogos da Epic</summary>
+      <p>Para jogos já instalados pelo Epic Games Launcher, abra a configuração abaixo e clique em <strong>Sincronizar Epic</strong>.</p>
+      <ol><li>Para incluir também os jogos da conta, use <strong>Saiba mais</strong> para acessar o projeto Legendary e instalar a ferramenta no Windows.</li>
+      <li>No terminal, execute <code>legendary auth</code> e conclua a autenticação. Se baixou o arquivo <code>legendary_windows_x64.exe</code>, renomeie-o para <code>legendary.exe</code> para o GameHub reconhecê-lo. Você pode abrir o PowerShell na pasta do executável e usar <code>.\legendary.exe auth</code>.</li>
+      <li>Volte à configuração da Epic. Se necessário, use <strong>Selecionar legendary.exe</strong>. Confira o status <strong>autenticado</strong> e clique em <strong>Sincronizar Epic</strong>.</li></ol>
+      <button id="guideEpic">Abrir configuração da Epic</button>
+    </details>
+    <p>Depois da sincronização, feche as configurações para voltar à Roleta. Ative <strong>Incluir jogados</strong> se algum título importado já tiver tempo de jogo.</p>
+  </dialog>
   <dialog id="accounts" aria-labelledby="accountsTitle"><div class="dialog-head"><h2 id="accountsTitle">Contas e integrações</h2><button data-close>Fechar</button></div>
-    <fieldset><legend>Steam</legend><label>Chave de API da Steam<input id="steamKey" type="password" autocomplete="off" maxlength="32"></label><button id="steamHelp">Como obter</button>
+    <fieldset id="steamSection" tabindex="-1"><legend>Steam</legend><label>Chave de API da Steam<input id="steamKey" type="password" autocomplete="off" maxlength="32"></label><button id="steamHelp">Como obter</button>
     <label>SteamID64 ou link do perfil<input id="steamProfile" maxlength="256"></label><label><input id="steamAuto" type="checkbox"> Sincronizar automaticamente ao abrir (no máximo a cada 24 h)</label>
     <p id="accountSteamStatus"></p><div class="actions"><button id="steamSave">Salvar configuração</button><button id="steamTest">Testar conexão</button><button id="steamSync">Sincronizar agora</button>
     <button id="steamCancel">Cancelar</button><button id="steamClear">Remover chave e dados da conta</button></div></fieldset>
-    <fieldset><legend>Epic Games</legend><p>A biblioteca completa depende do Legendary, uma ferramenta de terceiros. Mudanças na Epic podem afetar essa integração.</p>
+    <fieldset id="epicSection" tabindex="-1"><legend>Epic Games</legend><p>A biblioteca completa depende do Legendary, uma ferramenta de terceiros. Mudanças na Epic podem afetar essa integração.</p>
     <p id="accountEpicStatus" role="status"></p><ol id="epicGuide"><li>Instale o Legendary no Windows.</li><li>Abra o terminal e execute <code>legendary auth</code>.</li><li>Volte ao GameHub e clique em Sincronizar Epic.</li></ol>
     <div class="actions"><button id="epicHelp">Saiba mais</button><button id="epicDetect">Selecionar legendary.exe</button><button id="epicSync">Sincronizar Epic</button><button id="epicCancel">Cancelar</button></div></fieldset>
     <p>GOG: apenas jogos instalados são detectados.</p><button id="gogSync">Sincronizar GOG</button><button id="gogCancel">Cancelar</button></dialog>
@@ -157,10 +194,10 @@
     <button id="linkSteam">Vincular à Steam</button><div id="libraryCandidates"></div></dialog>
   <dialog id="wheelManager" aria-labelledby="managerTitle"><div class="dialog-head"><h2 id="managerTitle">Gerenciar roleta</h2><button data-close>Fechar</button></div>
     <label>Buscar jogo<input type="search" id="managerSearch"></label><div id="managerTabs" class="actions" role="group" aria-label="Situação na roleta"></div>
-    <div class="actions"><button id="managerInclude">Incluir todos os filtrados</button><button id="managerExclude">Excluir todos os filtrados</button><button id="managerClear">Limpar todos os overrides</button></div>
+    <div class="actions"><button id="managerInclude">Incluir todos os filtrados</button><button id="managerExclude">Excluir todos os filtrados</button><button id="managerClear">Restaurar participação automática</button></div>
     <div id="managerRows"></div><button id="managerMore">Mostrar mais</button></dialog>
   <dialog id="wheelResult" aria-labelledby="winnerName"><div class="dialog-head"><h2 id="winnerName" aria-live="polite"></h2><button data-close>Fechar</button></div>
-    <img id="winnerCover" alt=""><p id="winnerInfo"></p><div id="winnerActions" class="actions"></div></dialog>
+    <div class="winner-body"><img id="winnerCover" alt=""><div><p id="winnerInfo"></p><div id="winnerActions" class="actions"></div></div></div></dialog>
   <dialog id="confirmDialog" aria-labelledby="confirmTitle"><h2 id="confirmTitle"></h2><p id="confirmText"></p><footer class="actions"><button data-close autofocus>Cancelar</button><button id="confirmYes" class="danger">Confirmar</button></footer></dialog>
   <div id="work" role="status" hidden><span class="spinner"></span><span id="workText"></span></div>
   <div id="toasts" aria-live="polite"></div>

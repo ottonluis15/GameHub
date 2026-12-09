@@ -1,5 +1,8 @@
-.home-links{grid-template-columns:repeat(4,minmax(0,1fr))}
-@media(max-width:940px){.home-links{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.home-links { grid-template-columns:repeat(4,minmax(0,1fr)) }
+.home-links button { min-width:0; padding:clamp(14px,2.5vw,26px) }
+.home-links strong { font-size:clamp(20px,2.5vw,28px) }
+@media (max-width:380px){.home-links{gap:10px}}
+@media (max-width:940px){.home-links{grid-template-columns:repeat(2,minmax(0,1fr))}}
 main details,dialog fieldset,.wheel-controls{padding:14px;border:1px solid var(--edge);border-radius:12px;margin:12px 0}
 summary{cursor:pointer;color:var(--mint)}
 .tag-choices{display:flex;gap:7px;flex-wrap:wrap;max-height:190px;overflow:auto;margin:10px 0}
@@ -11,13 +14,66 @@ input[type=checkbox]{width:auto;accent-color:var(--mint)}
 #grid>*{content-visibility:auto;contain-intrinsic-size:auto 360px}
 .not-installed .art img{opacity:.58}
 #grid .wish-card>label,#grid .wish-card>button:not(.card){margin:5px}
-.wheel-layout{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(280px,1fr);gap:24px;align-items:start}
-.wheel-stage{position:relative;text-align:center;align-self:center}.wheel-stage canvas{width:min(100%,620px);height:auto}
-.wheel-pointer{position:absolute;top:0;left:50%;transform:translateX(-50%);border-top:24px solid #fff;border-left:12px solid transparent;border-right:12px solid transparent;z-index:1}
-.wheel-controls{display:grid;gap:12px;background:var(--panel)}#spin{min-height:48px;min-width:130px;font-size:1.2rem}
-.manager-row{display:flex;align-items:center;gap:12px;padding:8px 0}.manager-row img{width:42px;height:60px;object-fit:cover;border-radius:5px}
-.manager-row span{display:grid;flex:1}.manager-row small{color:var(--muted)}#managerRows{max-height:45vh;overflow:auto}
-#winnerCover{width:min(210px,50%);aspect-ratio:2/3;object-fit:cover;border-radius:10px}
-#managerTabs [aria-pressed=true]{color:var(--mint);border-color:var(--mint)}
-#presetList .actions{margin-top:8px}#wheelHistory{line-height:1.7}
-@media(max-width:800px){.wheel-layout{grid-template-columns:1fr}.wheel-stage{max-width:440px;margin:auto}}
+/* Painéis da Roleta */
+main[data-view="roulette"] { max-width:1320px }
+.wheel-layout { display:grid; grid-template-columns:minmax(0,1.45fr) minmax(300px,1fr); gap:20px; align-items:start }
+.wheel-stage,.wheel-controls,.wheel-history {
+  min-width:0; margin:0; padding:clamp(16px,2.3vw,30px); border:1px solid var(--edge);
+  border-radius:var(--round); background:var(--panel);
+}
+.wheel-stage { display:grid; justify-items:center; align-content:start; gap:16px; text-align:center;
+  background:radial-gradient(ellipse at center,#243b34,var(--panel) 75%) }
+.wheel-frame { position:relative; width:min(100%,480px); }
+.wheel-frame canvas { display:block; width:100%; aspect-ratio:1; height:auto }
+.wheel-pointer { position:absolute; z-index:1; top:-4px; left:50%; transform:translateX(-50%);
+  border-top:20px solid var(--ink); border-left:10px solid transparent; border-right:10px solid transparent;
+  filter:drop-shadow(0 2px 2px #0009) }
+.wheel-buttons,.panel-heading { display:flex; align-items:center; flex-wrap:wrap; gap:10px }
+.wheel-buttons { justify-content:center }
+.panel-heading { justify-content:space-between }
+#spin { min-width:146px; min-height:46px; font-size:1.12rem }
+#wheelSample:empty,.wheel-buttons:not(:has(button:not([hidden]))) { display:none }
+#emptyWheel { max-width:38ch; padding:18px 0; display:grid; gap:16px; justify-items:center }
+.wheel-controls { display:grid; gap:12px }
+.wheel-controls details { margin:0; padding:12px; background:var(--bg) }
+.wheel-controls label:has(select) { margin:0 }
+.wheel-history { margin-top:20px }
+#wheelHistory { padding:0; margin:0; list-style:none; max-height:24rem; overflow:auto }
+#wheelHistory li { display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px 18px; padding:10px 0; border-bottom:1px solid var(--edge) }
+#wheelHistory li span,.manager-row strong,.manager-row small,#winnerInfo { overflow-wrap:anywhere }
+#wheelHistory time { color:var(--muted); font-variant-numeric:tabular-nums }
+#historyEmpty { margin-top:12px }
+#libTags,#wheelTags { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; margin-top:12px }
+.tag-choices { grid-column:1/-1; margin:0; padding:3px }
+.tag-choices label { border:1px solid var(--edge); border-radius:8px; padding:4px 8px; cursor:pointer }
+.tag-choices label:has(:checked) { border-color:var(--mint) }
+#presetList .actions { margin-top:8px }
+#wheelManager,#wheelResult { width:min(720px,92vw) }
+#wheelManager>label { display:grid; gap:5px }
+#managerTabs { margin:14px 0 }
+#managerTabs [aria-pressed=true] { color:var(--mint);border-color:var(--mint) }
+#managerRows { margin:12px 0; max-height:44vh; overflow:auto }
+.manager-row { display:grid; grid-template-columns:42px minmax(0,1fr) auto; align-items:center; gap:12px; padding:8px 2px; border-top:1px solid var(--edge) }
+.manager-row img { width:42px;height:60px;object-fit:cover;border-radius:5px }
+.manager-row span { display:grid }.manager-row small { color:var(--muted) }
+.winner-body { display:grid;grid-template-columns:minmax(110px,32%) minmax(0,1fr);gap:20px;align-items:start }
+#winnerCover { width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:10px }
+#winnerActions { margin-top:16px }
+.wheel-controls label:has(#presetName) { display:grid; gap:6px; margin:10px 0 }
+#wheelGuide code { overflow-wrap:anywhere }
+#wheelGuide details[open]>summary { margin-bottom:8px }
+#wheelGuide details { border-top:1px solid var(--edge);padding:12px 0 }
+#wheelGuide summary { font-weight:650 }
+#wheelGuide ol { padding-inline-start:1.6em }
+#wheelGuide li+li,#wheelGuide details p,#wheelGuide>p { margin-top:8px }
+#wheelGuide li::marker { color:var(--mint) }
+#accounts fieldset { min-width:0;display:grid;gap:10px }
+#accounts input:not([type=checkbox]) { width:100% }
+@media (max-width:850px){
+  .wheel-layout { grid-template-columns:minmax(0,1fr) }
+  .wheel-frame { width:min(100%,360px) }
+}
+@media (max-width:540px){
+  #libTags,#wheelTags,.winner-body { grid-template-columns:minmax(0,1fr) }
+  #winnerCover { max-width:140px }
+}
