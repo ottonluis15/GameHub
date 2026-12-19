@@ -8,11 +8,23 @@ async function steamStatus(){
     (s.hasKey && !s.persistent?" · Criptografia indisponível. Chave somente nesta sessão.":"");
 }
 function epicStatus(s){
-  $("accountEpicStatus").textContent=s.found?"Legendary encontrado (versão "+s.version+") · "+(s.authenticated?"autenticado":"não autenticado"):"Legendary não encontrado";
-  $("epicGuide").hidden=s.authenticated===true;
+  const parts=[];
+  if(s.launcher?.hasLibrary){
+    parts.push("Epic Games Launcher detectado · "+s.launcher.libraryCount+" jogos na biblioteca"+(s.launcher.installedCount?" ("+s.launcher.installedCount+" instalado(s))":""));
+    if(s.found)parts.push("Legendary "+s.version+(s.authenticated?" (autenticado)":""));
+    $("epicGuide").hidden=true;
+  } else if(s.launcher?.found){
+    parts.push("Epic Games Launcher detectado (entre na conta para sincronizar toda a biblioteca)");
+    if(s.found)parts.push("Legendary "+s.version+" ("+(s.authenticated?"autenticado":"não autenticado")+")");
+    $("epicGuide").hidden=s.authenticated===true;
+  } else {
+    parts.push(s.found?"Legendary encontrado (versão "+s.version+") · "+(s.authenticated?"autenticado":"não autenticado"):"Legendary não encontrado");
+    $("epicGuide").hidden=s.authenticated===true;
+  }
+  $("accountEpicStatus").textContent=parts.join(" · ");
 }
 async function openAccounts(section){
-  show("accounts");$("accountEpicStatus").textContent="Verificando Legendary…";
+  show("accounts");$("accountEpicStatus").textContent="Verificando Epic Games…";
   if(section)$(section).focus();
   await Promise.all([steamStatus(),accountsApi.epicStatus().then(epicStatus)]);
 }

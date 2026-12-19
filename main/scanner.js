@@ -3,7 +3,7 @@ const path = require("node:path");
 const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
 const exec = promisify(execFile);
-const {manifest} = require("./integrations/epic");
+const {manifest, resolveV2Dir, v2Installed} = require("./integrations/epic");
 const clean = s => s.replace(/[._]+/g, " ").replace(/\s+/g, " ").trim();
 const norm = s => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "");
 const pathKey = p => path.win32.normalize(p).toLowerCase().replace(/\\$/, "");
@@ -109,11 +109,18 @@ async function steam(progress,signal) {
   }
   return games;
 }
-function epic(progress) {
-  return manifests(path.join(process.env.ProgramData || "C:/ProgramData", "Epic/EpicGamesLauncher/Data/Manifests"), /\.item$/i, async raw => {
+async function epic(progress, signal) {
+  const v2Dir = await resolveV2Dir(signal);
+  const v2 = v2Dir ? await v2Installed(v2Dir, progress, signal, mainExe) : [];
+  const legacy = await manifests(path.join(process.env.ProgramData || "C:/ProgramData", "Epic/EpicGamesLauncher/Data/Manifests"), /\.item$/i, async raw => {
     const item = manifest(JSON.parse(raw));
     if (item && (await fs.stat(item.exe).catch(()=>null))?.isFile()) return item;
   }, progress);
+  const byApp = new Map();
+  for (const item of [...v2, ...legacy]) {
+    if (!byApp.has(item.epicAppName)) byApp.set(item.epicAppName, item);
+  }
+  return [...byApp.values()];
 }
 async function gog(progress,signal) {
   const reg = await registry(["HKLM\\SOFTWARE\\WOW6432Node\\GOG.com\\Games", "/s"],signal);

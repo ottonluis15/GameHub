@@ -22,11 +22,23 @@ function integrations({store,handle,emit,queueCovers,window}) {
         rows=await owned(vault.key(),store.settings().steamProfile,signal);
       }
       if (source==="Epic" && account) {
-        const file=await legendary(), status=await epic.status(file,signal);signal.throwIfAborted();
-        if (status.authenticated) {
-          try {const extra=await epic.library(file,signal); rows=extra.games;invalid=extra.invalid;}
-          catch {signal.throwIfAborted();note="O Legendary não retornou a biblioteca. Foram verificados os manifestos locais.";}
-        } else note="Apenas manifestos locais. Para incluir a conta, autentique o Legendary.";
+        const v2Dir = await epic.resolveV2Dir(signal);
+        const v2 = await epic.v2Library(v2Dir, signal);
+        signal.throwIfAborted();
+        if (v2.hasLibrary && v2.games.length) {
+          rows = v2.games;
+          invalid = v2.invalid;
+        } else {
+          const file=await legendary(), status=await epic.status(file,signal);signal.throwIfAborted();
+          if (status.authenticated) {
+            try {const extra=await epic.library(file,signal); rows=extra.games;invalid=extra.invalid;}
+            catch {signal.throwIfAborted();note="O Legendary não retornou a biblioteca. Foram verificados os jogos instalados localmente.";}
+          } else {
+            note = v2.found
+              ? "Apenas jogos instalados localmente. Entre na conta no Epic Games Launcher ou autentique o Legendary para incluir toda a biblioteca."
+              : "Apenas manifestos locais. Para incluir a conta, entre no Epic Games Launcher ou autentique o Legendary.";
+          }
+        }
       }
       report("Verificando instalações locais");
       const local=await scanner[source.toLowerCase()](()=>signal.throwIfAborted(),signal);
@@ -69,6 +81,11 @@ function integrations({store,handle,emit,queueCovers,window}) {
   });
   handle("integrations:steam:help",0,()=>shell.openExternal("https://steamcommunity.com/dev/apikey"));
   handle("integrations:epic:help",0,()=>shell.openExternal("https://github.com/derrod/legendary"));
+  async function epicStatusPayload() {
+    const [v2Dir, file] = await Promise.all([epic.resolveV2Dir(), legendary()]);
+    const [launcher, leg] = await Promise.all([epic.v2Status(v2Dir), epic.status(file)]);
+    return { ...leg, launcher };
+  }
   handle("integrations:epic:detect",0,async ()=>{
     const r=await dialog.showOpenDialog(window(),{properties:["openFile"],filters:[{name:"Legendary",extensions:["exe"]}]});
     if (!r.canceled) {
@@ -76,9 +93,9 @@ function integrations({store,handle,emit,queueCovers,window}) {
       if (path.basename(file).toLowerCase()!=="legendary.exe") throw Error("Selecione legendary.exe.");
       await store.settingsChange(s=>{s.legendaryPath=file;});
     }
-    return epic.status(await legendary());
+    return epicStatusPayload();
   });
-  handle("integrations:epic:status",0,async ()=>epic.status(await legendary()));
+  handle("integrations:epic:status",0,epicStatusPayload);
   for(const source of ["Steam","Epic","GOG"]) handle("integrations:"+source.toLowerCase()+":sync",0,()=>sync(source));
   handle("integrations:cancel",1,source=>{
     if(!["Steam","Epic","GOG"].includes(source)) throw Error("Loja inválida.");

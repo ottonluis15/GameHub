@@ -168,8 +168,8 @@
       <button id="guideSteam">Abrir configuração da Steam</button>
     </details>
     <details><summary>Trazer meus jogos da Epic</summary>
-      <p>Para jogos já instalados pelo Epic Games Launcher, abra a configuração abaixo e clique em <strong>Sincronizar Epic</strong>.</p>
-      <ol><li>Para incluir também os jogos da conta, use <strong>Saiba mais</strong> para acessar o projeto Legendary e instalar a ferramenta no Windows.</li>
+      <p>Com o novo Epic Games Launcher conectado à sua conta, abra a configuração abaixo e clique em <strong>Sincronizar Epic</strong> para importar jogos instalados e da biblioteca.</p>
+      <ol><li>Se preferir usar o launcher antigo ou outra configuração, use <strong>Saiba mais</strong> para acessar o projeto Legendary e instalar a ferramenta no Windows.</li>
       <li>No terminal, execute <code>legendary auth</code> e conclua a autenticação. Se baixou o arquivo <code>legendary_windows_x64.exe</code>, renomeie-o para <code>legendary.exe</code> para o GameHub reconhecê-lo. Você pode abrir o PowerShell na pasta do executável e usar <code>.\legendary.exe auth</code>.</li>
       <li>Volte à configuração da Epic. Se necessário, use <strong>Selecionar legendary.exe</strong>. Confira o status <strong>autenticado</strong> e clique em <strong>Sincronizar Epic</strong>.</li></ol>
       <button id="guideEpic">Abrir configuração da Epic</button>
@@ -181,7 +181,7 @@
     <label>SteamID64 ou link do perfil<input id="steamProfile" maxlength="256"></label><label><input id="steamAuto" type="checkbox"> Sincronizar automaticamente ao abrir (no máximo a cada 24 h)</label>
     <p id="accountSteamStatus"></p><div class="actions"><button id="steamSave">Salvar configuração</button><button id="steamTest">Testar conexão</button><button id="steamSync">Sincronizar agora</button>
     <button id="steamCancel">Cancelar</button><button id="steamClear">Remover chave e dados da conta</button></div></fieldset>
-    <fieldset id="epicSection" tabindex="-1"><legend>Epic Games</legend><p>A biblioteca completa depende do Legendary, uma ferramenta de terceiros. Mudanças na Epic podem afetar essa integração.</p>
+    <fieldset id="epicSection" tabindex="-1"><legend>Epic Games</legend><p>O GameHub detecta automaticamente os jogos instalados e a biblioteca da conta logada no novo Epic Games Launcher. O Legendary segue disponível como alternativa para o launcher antigo ou outras configurações.</p>
     <p id="accountEpicStatus" role="status"></p><ol id="epicGuide"><li>Instale o Legendary no Windows.</li><li>Abra o terminal e execute <code>legendary auth</code>.</li><li>Volte ao GameHub e clique em Sincronizar Epic.</li></ol>
     <div class="actions"><button id="epicHelp">Saiba mais</button><button id="epicDetect">Selecionar legendary.exe</button><button id="epicSync">Sincronizar Epic</button><button id="epicCancel">Cancelar</button></div></fieldset>
     <p>GOG: apenas jogos instalados são detectados.</p><button id="gogSync">Sincronizar GOG</button><button id="gogCancel">Cancelar</button></dialog>

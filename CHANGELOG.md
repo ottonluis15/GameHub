@@ -1,5 +1,12 @@
 # Histórico de mudanças
 
+## GameHub v1.6.2
+
+- **Novo Epic Games Launcher.** Suporte nativo ao novo launcher da Epic (`com.epicgames.eglv2`), detectando automaticamente jogos instalados via `installations.jsonl` e a biblioteca da conta logada sem depender do Legendary.
+- **Tempo de jogo e capas da Epic.** A sincronização com o novo Epic Games Launcher agora importa capas oficiais, tempo de jogo e data da última partida, integrando-se à ordenação da Biblioteca e às regras da Roleta.
+- **Filtros mais limpos.** DLCs, versões da Unreal Engine e títulos exclusivos de plataformas móveis (como Android) são ignorados automaticamente na importação da Epic.
+- **Compatibilidade mantida.** O suporte aos manifestos do launcher antigo da Epic (`.item`) e ao Legendary continua funcionando como alternativa, com verificação de status do Legendary mais rápida (`--offline` com fallback).
+
 ## GameHub v1.6.0
 
 - **Roleta de jogos.** Sorteie o próximo jogo entre os que ainda não jogou. Filtre por loja, instalação, gênero ou tag, salve presets e consulte os últimos 20 sorteios. Você também pode incluir ou excluir jogos manualmente e evitar repetições na sessão.

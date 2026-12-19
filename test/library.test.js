@@ -6,7 +6,7 @@ const rules=require("../shared/roulette");
 const {migrate,mergeLibrary}=require("../main/librarySync");
 const {tags}=require("../main/libraryActions");
 const {confident}=require("../main/genreEnricher");
-const {manifest,parseList}=require("../main/integrations/epic");
+const {manifest,parseList,parseInstallations,parseV2Library,v2Installed,v2Library,v2Status}=require("../main/integrations/epic");
 const {parseProfile,sanitize,owned}=require("../main/integrations/steamLibrary");
 const {createStore}=require("../main/store");
 const {secrets}=require("../main/secrets");
@@ -140,4 +140,88 @@ test("erros HTTP da Steam são legíveis e omitem a chave",async t=>{
     status=code;
     await assert.rejects(owned(key,"76561198000000001"),err=>message.test(err.message) && !err.message.includes(key));
   }
+});
+test("EGL v2 parseInstallations aplica replay, tombstones e filtra inválidos",()=>{
+  const raw="\uFEFF"+[
+    JSON.stringify({version:1,entries:6}),
+    "linha-corrompida",
+    JSON.stringify({installationId:"a",complete:false,dir:"C:\\Games\\A",platform:"Windows",artifactId:"appA"}),
+    JSON.stringify({installationId:"a",complete:true,dir:"C:\\Games\\A",platform:"Windows",namespace:"ns",itemId:"itA",artifactId:"appA",launchExecutable:"A.exe"}),
+    JSON.stringify({installationId:"b",complete:true,dir:"C:\\Games\\B",platform:"Windows",artifactId:"appB"}),
+    JSON.stringify({installationId:"b",removed:true}),
+    JSON.stringify({installationId:"c",complete:true,dir:"C:\\Games\\C",platform:"Windows",artifactId:"appC"}),
+    JSON.stringify({installationId:"c",removedAt:"2026-12-19T00:00:00Z"}),
+    JSON.stringify({installationId:"d",complete:true,dir:"C:\\Games\\D",platform:"Windows",artifactId:"appD"}),
+    JSON.stringify({installationId:"d",op:"remove"}),
+    JSON.stringify({installationId:"e",complete:true,dir:"C:\\Games\\E",platform:"Windows",artifactId:"appE",parentInstallationId:"a"}),
+    JSON.stringify({installationId:"f",complete:true,dir:"C:\\Games\\F",platform:"Mac",artifactId:"appF"}),
+    JSON.stringify({installationId:"g",complete:true,dir:"relativa\\G",platform:"Windows",artifactId:"appG"}),
+    JSON.stringify({installationId:"h",complete:true,dir:"C:\\Games\\H",platform:"Windows",artifactId:"bad:id"})
+  ].join("\r\n");
+  const rows=parseInstallations(raw);
+  assert.deepEqual(rows.map(r=>r.artifactId),["appA"]);
+});
+test("EGL v2 parseV2Library prioriza título localizado, capas, tempo e filtra DLC/engine/Android",()=>{
+  const libraryData={items:[
+    null,
+    {relationshipId:"ns:it1:app1",appId:{namespaceId:"ns",itemId:"it1",appName:"app1"},recordType:"APPLICATION",owned:true,title:"English Title"},
+    {relationshipId:"ns:it2:app2",appId:{namespaceId:"ns",itemId:"it2",appName:"app2"},recordType:"APPLICATION",owned:true,title:"DLC"},
+    {relationshipId:"ue:it3:app3",appId:{namespaceId:"ue",itemId:"it3",appName:"app3"},recordType:"APPLICATION",owned:true,title:"UE5"},
+    {relationshipId:"ns:it4:app4",appId:{namespaceId:"ns",itemId:"it4",appName:"app4"},recordType:"APPLICATION",owned:true,title:"Mobile"},
+    {relationshipId:"ns:it5:app5",appId:{namespaceId:"ns",itemId:"it5",appName:"app5"},recordType:"APPLICATION",owned:true,title:"Engine Cat"},
+    {relationshipId:"ns:it6:app6",appId:{namespaceId:"ns",itemId:"it6",appName:"app6"},recordType:"APPLICATION",owned:false,title:"Not Owned"},
+    {relationshipId:"ns:it7:bad:id",appId:{namespaceId:"ns",itemId:"it7",appName:"bad:id"},recordType:"APPLICATION",owned:true,title:"Bad"}
+  ]};
+  const catalogData={items:{
+    it1:{item:{title:"Título PT-BR",keyImages:[
+      {type:"Thumbnail",url:"https://cdn.test/thumb.jpg"},
+      {type:"DieselGameBox",url:"https://cdn.test/wide.jpg"},
+      {type:"DieselGameBoxTall",url:"https://cdn.test/tall.jpg"}
+    ],releaseInfo:[{platform:["Windows"]}]}},
+    it2:{item:{title:"DLC",mainGameItem:{id:"it1"}}},
+    it4:{item:{title:"Mobile",releaseInfo:[{platform:["Android"]}]}},
+    it5:{item:{title:"Engine Cat",categories:[{path:"engines/ue5"}]}}
+  }};
+  const playtimeData={items:[{artifactId:"app1",totalTime:2150}]};
+  const lastPlayedData={acc1:{"ns:it1:app1":"2026-12-18T22:53:57.000Z"}};
+  const res=parseV2Library(libraryData,catalogData,playtimeData,lastPlayedData,"acc1");
+  assert.equal(res.invalid,2);
+  assert.equal(res.games.length,1);
+  assert.deepEqual(res.games[0],{
+    name:"Título PT-BR",source:"Epic",epicAppName:"app1",epicNamespace:"ns",epicCatalogItemId:"it1",
+    installed:false,storeCover:"https://cdn.test/tall.jpg",playtimeMinutes:35,lastPlayedAt:Date.parse("2026-12-18T22:53:57.000Z")
+  });
+});
+test("EGL v2 v2Installed/v2Library/v2Status leem diretório mock, pulam exe ausente e aceitam fallback",async t=>{
+  const fs=require("node:fs/promises");
+  const v2Dir=await profile(t);
+  const gameDir1=path.join(v2Dir,"Game1"),gameDir2=path.join(v2Dir,"Game2"),gameDir3=path.join(v2Dir,"Game3");
+  await fs.mkdir(gameDir1,{recursive:true});await fs.mkdir(gameDir2,{recursive:true});await fs.mkdir(gameDir3,{recursive:true});
+  const exe1=path.join(gameDir1,"Game1.exe"),exe2=path.join(gameDir2,"Found.exe");
+  await writeFile(exe1,"");await writeFile(exe2,"");
+  await fs.mkdir(path.join(v2Dir,"cache","prod","account","acc1"),{recursive:true});
+  await writeFile(path.join(v2Dir,"installations.jsonl"),[
+    JSON.stringify({version:1,entries:3}),
+    JSON.stringify({installationId:"1",complete:true,dir:gameDir1,platform:"Windows",namespace:"ns1",itemId:"it1",artifactId:"app1",launchExecutable:"Game1.exe"}),
+    JSON.stringify({installationId:"2",complete:true,dir:gameDir2,platform:"Windows",namespace:"ns2",itemId:"it2",artifactId:"app2",launchExecutable:""}),
+    JSON.stringify({installationId:"3",complete:true,dir:gameDir3,platform:"Windows",namespace:"ns3",itemId:"it3",artifactId:"app3",launchExecutable:"Missing.exe"})
+  ].join("\n"));
+  await writeFile(path.join(v2Dir,"cache","prod","catalog-cache.json"),JSON.stringify({items:{
+    it1:{item:{title:"Jogo Um",keyImages:[{type:"DieselGameBoxTall",url:"https://cdn.test/1.jpg"}]}},
+    it2:{item:{title:"Jogo Dois"}},
+    it3:{item:{title:"Jogo Ausente"}}
+  }}));
+  await writeFile(path.join(v2Dir,"cache","prod","account","acc1","library-cache.json"),JSON.stringify({cachedAt:100,items:[
+    {relationshipId:"ns1:it1:app1",appId:{namespaceId:"ns1",itemId:"it1",appName:"app1"},recordType:"APPLICATION",owned:true,title:"Game One"},
+    {relationshipId:"ns2:it2:app2",appId:{namespaceId:"ns2",itemId:"it2",appName:"app2"},recordType:"APPLICATION",owned:true,title:"Game Two"}
+  ]}));
+  await writeFile(path.join(v2Dir,"cache","prod","account","acc1","playtime-cache.json"),JSON.stringify({items:[{artifactId:"app1",totalTime:1800}]}));
+  await writeFile(path.join(v2Dir,"last-played.json"),JSON.stringify({acc1:{"ns1:it1:app1":"2026-12-18T12:00:00Z"}}));
+  const installed=await v2Installed(v2Dir,undefined,undefined,async dir=>dir===gameDir2?exe2:null);
+  assert.equal(installed.length,2);
+  assert.equal(installed[0].name,"Jogo Um");assert.equal(installed[0].exe,exe1);assert.equal(installed[0].playtimeMinutes,30);
+  assert.equal(installed[0].storeCover,"https://cdn.test/1.jpg");assert.equal(installed[0].lastPlayedAt,Date.parse("2026-12-18T12:00:00Z"));
+  assert.equal(installed[1].name,"Jogo Dois");assert.equal(installed[1].exe,exe2);
+  const lib=await v2Library(v2Dir);assert.equal(lib.hasLibrary,true);assert.equal(lib.games.length,2);
+  const st=await v2Status(v2Dir);assert.deepEqual(st,{found:true,hasLibrary:true,libraryCount:2,installedCount:3});
 });

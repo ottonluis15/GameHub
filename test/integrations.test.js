@@ -66,3 +66,47 @@ test("3000 jogos e segunda sincronização conservam identidade e contagem",()=>
   const rows=Array.from({length:3000},(_,i)=>({id:randomUUID(),source:"Steam",steamAppId:i+1,name:"Jogo "+i,installed:false}));
   const a=mergeLibrary([],rows,{at:1}),b=mergeLibrary(a.games,rows,{at:2});assert.equal(a.added,3000);assert.equal(b.existing,3000);assert.equal(b.updated,0);
 });
+test("sincronização Epic EGL v2 via IPC importa instalados e biblioteca sem Legendary e preserva edições",async t=>{
+  const epicMod=require("../main/integrations/epic");
+  const h=await harness(t);
+  t.mock.method(epicMod,"resolveV2Dir",async()=>h.dir);
+  t.mock.method(epicMod,"detect",async()=>null);
+  t.mock.method(scan,"epic",async()=>[{source:"Epic",name:"Jogo Instalado",installed:true,exe:"C:\\Games\\One.exe",
+    epicAppName:"app1",epicNamespace:"ns1",epicCatalogItemId:"it1",storeCover:"https://cdn.test/1.jpg",playtimeMinutes:45,lastPlayedAt:1700000000000}]);
+  t.mock.method(epicMod,"v2Library",async()=>({found:true,hasLibrary:true,invalid:0,games:[
+    {source:"Epic",name:"Jogo Instalado",installed:false,epicAppName:"app1",epicNamespace:"ns1",epicCatalogItemId:"it1",
+      storeCover:"https://cdn.test/1.jpg",playtimeMinutes:45,lastPlayedAt:1700000000000},
+    {source:"Epic",name:"Jogo Nuvem",installed:false,epicAppName:"app2",epicNamespace:"ns2",epicCatalogItemId:"it2",
+      storeCover:"https://cdn.test/2.jpg",playtimeMinutes:10}
+  ]}));
+  t.mock.method(epicMod,"v2Status",async()=>({found:true,hasLibrary:true,libraryCount:2,installedCount:1}));
+  const st=await h.call("integrations:epic:status");
+  assert.deepEqual(st.launcher,{found:true,hasLibrary:true,libraryCount:2,installedCount:1});
+  assert.equal(st.found,false);
+  const first=await h.call("integrations:epic:sync");
+  assert.equal(first.added,2);
+  const inst=h.store.games().find(g=>g.epicAppName==="app1");
+  const cloud=h.store.games().find(g=>g.epicAppName==="app2");
+  assert(inst.installed);assert.equal(inst.playState,"played");assert.equal(inst.storeCover,"https://cdn.test/1.jpg");assert.equal(inst.lastPlayedAt,1700000000000);
+  assert(!cloud.installed);assert.equal(cloud.playState,"unplayed");
+  await h.call("library:update-game",inst.id,"tags",["Favorito"]);
+  t.mock.method(scan,"epic",async()=>[]);
+  await h.call("integrations:epic:sync");
+  const after=h.store.games().find(g=>g.epicAppName==="app1");
+  assert.equal(after.id,inst.id);assert(!after.installed);assert.deepEqual(after.userTags,["Favorito"]);
+});
+test("sincronização Epic cai para Legendary quando EGL v2 não tem library-cache.json",async t=>{
+  const epicMod=require("../main/integrations/epic");
+  const h=await harness(t);
+  t.mock.method(epicMod,"resolveV2Dir",async()=>h.dir);
+  t.mock.method(epicMod,"v2Library",async()=>({found:true,hasLibrary:false,games:[],invalid:0}));
+  t.mock.method(epicMod,"detect",async()=>"C:\\Tools\\legendary.exe");
+  t.mock.method(epicMod,"status",async()=>({found:true,version:"0.20.34",authenticated:true}));
+  t.mock.method(epicMod,"library",async()=>({invalid:0,games:[
+    {source:"Epic",name:"Jogo Legendary",installed:false,epicAppName:"leg1",epicNamespace:"ns",epicCatalogItemId:"cat"}
+  ]}));
+  t.mock.method(scan,"epic",async()=>[]);
+  const res=await h.call("integrations:epic:sync");
+  assert.equal(res.added,1);
+  assert.equal(h.store.games()[0].name,"Jogo Legendary");
+});
