@@ -1,6 +1,6 @@
 {
   "name": "gamehub",
-  "version": "1.6.2",
+  "version": "1.6.3",
   "description": "GameHub - Hub de jogos",
   "main": "main.js",
   "scripts": {

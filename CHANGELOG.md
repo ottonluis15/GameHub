@@ -1,5 +1,10 @@
 # Histórico de mudanças
 
+## GameHub v1.6.3
+
+- **Capas pelo SteamGridDB.** Corrigida a validação de domínios de capas (`artworkURL`) para permitir o download de imagens hospedadas na CDN do SteamGridDB (`cdn2.steamgriddb.com` e `cdn.steamgriddb.com`), tanto na busca automática quanto em URLs coladas manualmente.
+- **Fallback para jogos vinculados à Steam.** Quando um jogo com `steamAppId` não possui capa na CDN da Steam e há uma chave do SteamGridDB configurada, o GameHub agora consulta o SteamGridDB por ID da Steam (`grids/steam/{id}`) antes de buscar por nome.
+
 ## GameHub v1.6.2
 
 - **Novo Epic Games Launcher.** Suporte nativo ao novo launcher da Epic (`com.epicgames.eglv2`), detectando automaticamente jogos instalados via `installations.jsonl` e a biblioteca da conta logada sem depender do Legendary.

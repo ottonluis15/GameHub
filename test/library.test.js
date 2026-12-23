@@ -102,6 +102,38 @@ test("vínculo automático exige candidato inequívoco e capas respeitam a orige
   assert.equal(confident("Ação",[{id:1,name:"Acao",rank:1}]).id,1);
   assert.equal(confident("Ação",[{name:"a",rank:.98},{name:"b",rank:.96}]),null);
   assert.throws(()=>artworkURL("https://qualquer.test/capa"));assert.equal(artworkURL("https://imagem.test/a",{legendary:u=>u.endsWith("/a")}),"https://imagem.test/a");
+  assert.equal(artworkURL("https://cdn2.steamgriddb.com/grid/abc.png"),"https://cdn2.steamgriddb.com/grid/abc.png");
+  assert.equal(artworkURL("https://cdn.steamgriddb.com/grid/abc.jpg"),"https://cdn.steamgriddb.com/grid/abc.jpg");
+  assert.throws(()=>artworkURL("http://cdn2.steamgriddb.com/grid/abc.png"));
+  assert.throws(()=>artworkURL("https://www.steamgriddb.com/api/v2/grids/game/1"));
+  assert.equal(artworkURL("https://www.steamgriddb.com/api/v2/grids/game/1",{gridKey:true}),"https://www.steamgriddb.com/api/v2/grids/game/1");
+});
+test("SteamGridDB baixa capa via cdn2 e serve de fallback quando steamId não tem capa na Steam",async t=>{
+  const {createCovers,cached}=require("../main/covers");
+  const dir=await profile(t);
+  const png=Buffer.from("89504e470d0a1a0a0000000d49484452","hex");
+  const makeResp=(body,ok=true)=>({ok,status:ok?200:404,headers:new Headers(),json:async()=>body,body:(async function*(){yield png;})()});
+  const calls=[];
+  t.mock.method(global,"fetch",async url=>{
+    calls.push(String(url));
+    if(url.startsWith("https://shared.cloudflare.steamstatic.com/"))return makeResp({},false);
+    if(url.startsWith("https://www.steamgriddb.com/api/v2/search/autocomplete/"))return makeResp({data:[{id:42,name:"Portal"}]});
+    if(url.startsWith("https://www.steamgriddb.com/api/v2/grids/game/42"))return makeResp({data:[{url:"https://cdn2.steamgriddb.com/grid/portal.png"}]});
+    if(url.startsWith("https://www.steamgriddb.com/api/v2/grids/steam/620"))return makeResp({data:[{url:"https://cdn2.steamgriddb.com/grid/portal-steam.png"}]});
+    if(url.startsWith("https://cdn2.steamgriddb.com/grid/"))return makeResp({});
+    return makeResp({},false);
+  });
+  const covers=createCovers(dir,()=>"sgdb-key",()=>false,async()=>[]);
+  const byName=await covers.search("Portal");
+  assert.match(byName,cached);
+  assert(byName.endsWith(".png"));
+  assert(calls.some(u=>u==="https://cdn2.steamgriddb.com/grid/portal.png"));
+  calls.length=0;
+  const bySteam=await covers.search("Portal",[],620);
+  assert.match(bySteam,cached);
+  assert(calls.some(u=>u.startsWith("https://www.steamgriddb.com/api/v2/grids/steam/620")));
+  assert(calls.some(u=>u==="https://cdn2.steamgriddb.com/grid/portal-steam.png"));
+  assert(!calls.some(u=>u.includes("search/autocomplete/")));
 });
 test("persistência reavalia jogado e preserva o manual após reabrir",async t=>{
   const dir=await profile(t),s=createStore(dir);await s.ready;

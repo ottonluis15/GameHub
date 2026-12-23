@@ -7,8 +7,8 @@ function artworkURL(raw,{gridKey,legendary}={}) {
     u.protocol="https:";u.hostname="shared.cloudflare.steamstatic.com";
     return u.href;
   }
-  if(h==="store.steampowered.com" || h==="www.steamgriddb.com" && gridKey ||
-      legendary?.(u.href)) {
+  if(h==="store.steampowered.com" || /^cdn\d*\.steamgriddb\.com$/i.test(h) ||
+      h==="www.steamgriddb.com" && gridKey || legendary?.(u.href)) {
     if(u.protocol==="https:")return u.href;
   }
   throw Error("A origem desta capa não está entre as integrações habilitadas.");

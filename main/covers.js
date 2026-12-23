@@ -86,23 +86,30 @@ function createCovers(dir, getKey, legendary,searchSteam) {
     if (steamId) {
       const cover = await steamArt(steamId);
       if (cover) return cover;
-      return "";
     }
     const rank = list => list.map(item => ({ item, rank: score(term, normalizeTitle(item.name || "")) }))
       .filter(hit => hit.rank >= 0.45).sort((a,b) => b.rank - a.rank).slice(0,3).map(hit => hit.item);
-    try {
-      const hits = await searchSteam(term,undefined,background);
-      for (const item of rank(hits)) {
-        if (String(item.id) === String(steamId)) continue;
-        const cover = await steamArt(item.id);
-        if (cover) return cover;
-      }
-    } catch {}
+    if (!steamId) {
+      try {
+        const hits = await searchSteam(term,undefined,background);
+        for (const item of rank(hits)) {
+          const cover = await steamArt(item.id);
+          if (cover) return cover;
+        }
+      } catch {}
+    }
     const key = getKey();
     if (key) {
       const options = { headers: { Authorization: "Bearer " + key } };
+      const root = "https://www.steamgriddb.com/api/v2/";
+      if (steamId && /^\d+$/.test(String(steamId))) {
+        try {
+          const grids = await json(root + "grids/steam/" + Number(steamId) + "?dimensions=600x900", options);
+          const cover = await tryImages((grids.data || []).slice(0,8).map(g => g.url));
+          if (cover) return cover;
+        } catch {}
+      }
       try {
-        const root = "https://www.steamgriddb.com/api/v2/";
         const hits = await json(root + "search/autocomplete/" + encodeURIComponent(term), options);
         for (const hit of rank(hits.data || [])) {
           const grids = await json(root + "grids/game/" + Number(hit.id) + "?dimensions=600x900", options);
