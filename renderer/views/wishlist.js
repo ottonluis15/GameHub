@@ -126,7 +126,21 @@ function editWish(item) {
   show("wishDialog"); $("wishName").focus();
 }
 $("wishCover").oninput = () => {draft.coverLocal = "";};
-$("wishCover").onchange = () => image($("wishPreview"),$("wishCover").value);
+$("wishCover").onchange = () => {
+  const value = $("wishCover").value.trim();
+  if (!/^https?:\/\//i.test(value)) return image($("wishPreview"), value);
+  const version = formVersion;
+  wishes.image(value).then(local => {
+    if (version !== formVersion || !$("wishDialog").open || $("wishCover").value.trim() !== value) return;
+    draft.coverLocal = local;
+    image($("wishPreview"), local);
+  }).catch(err => {
+    if (version === formVersion && $("wishDialog").open) {
+      image($("wishPreview"), "");
+      toast(String(err.message || err).replace(/^.*?Error:\s*(?:Error:\s*)?/, ""));
+    }
+  });
+};
 action("wishFind",async () => {
   const name = $("wishName").value, version = formVersion, before = $("wishCover").value;
   if (!name.trim()) return toast("Digite o nome para buscar a capa.");

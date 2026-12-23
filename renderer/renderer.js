@@ -215,6 +215,16 @@ action("accept", () => {
 });
 gameName.oninput = () => { invalidate(); image($("preview"), gameCover.value || chosen); };
 gameCover.oninput = () => { invalidate(); chosen = gameCover.value.trim(); image($("preview"), chosen); };
+gameCover.onchange = () => {
+  const value = gameCover.value.trim();
+  if (!/^https?:\/\//i.test(value)) return;
+  const token = epoch;
+  api.wishlist.image(value).then(local => {
+    if (token === epoch && $("editor").open && gameCover.value.trim() === value) image($("preview"), local);
+  }).catch(err => {
+    if (token === epoch && $("editor").open) toast(String(err.message || err).replace(/^.*?Error:\s*(?:Error:\s*)?/, ""));
+  });
+};
 $("gameForm").onsubmit = guarded(async event => {
   event.preventDefault();
   if (!exe && !current) return toast("Selecione o executável do jogo.");

@@ -19,7 +19,7 @@ function bindWishlist({dir,store,covers,window,handle,emit,string,steam}) {
         const [id,{item,type}] = pending.entries().next().value;
         pending.delete(id);
         try {
-          const found = item.cover ? {cover:item.cover,coverLocal:await covers.remote(item.cover)} :
+          const found = item.cover ? {cover:item.cover,coverLocal:await covers.remote(item.cover, { allowCustom: true })} :
             await covers.search(item.name,[],item.steamAppId,true,true);
           if (!found) continue;
           await store[type+"Change"](list => {
@@ -71,7 +71,7 @@ function bindWishlist({dir,store,covers,window,handle,emit,string,steam}) {
   });
   handle("wishlist:search-steam",1,name => steam.search(string(name,512)));
   handle("wishlist:find-cover",1,name => covers.search(string(name,512),[],null,true));
-  handle("wishlist:image",1,href => covers.remote(url(href)));
+  handle("wishlist:image",1,href => covers.remote(url(href), { allowCustom: true }));
   handle("shell:open-external",1,href => shell.openExternal(url(href)));
   handle("wishlist:export",0,files.exportList);
   handle("wishlist:import",1,async mode => {
@@ -122,6 +122,14 @@ function bindWishlist({dir,store,covers,window,handle,emit,string,steam}) {
     if (!["autoPrices","notifyPrices"].includes(key) || typeof value !== "boolean") throw Error("Configuração inválida.");
     return store.settingsChange(s => {s[key] = value;});
   });
+  const startPrices = updater.start.bind(updater);
+  updater.start = () => {
+    startPrices();
+    if (net.isOnline()) {
+      queue(store.wishlist().filter(i => i.cover && !i.coverLocal), "wishlist");
+      queue(store.reviews().filter(i => i.cover && !i.coverLocal), "reviews");
+    }
+  };
   return updater;
 }
 module.exports = {bindWishlist};

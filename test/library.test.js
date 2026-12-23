@@ -10,7 +10,7 @@ const {manifest,parseList,parseInstallations,parseV2Library,v2Installed,v2Librar
 const {parseProfile,sanitize,owned}=require("../main/integrations/steamLibrary");
 const {createStore}=require("../main/store");
 const {secrets}=require("../main/secrets");
-const {artworkURL}=require("../main/artwork");
+const {artworkURL,publicImageURL,isPrivateIP,assertPublicHost}=require("../main/artwork");
 const game=(fields={})=>migrate({id:randomUUID(),name:"Água",source:"Steam",...fields});
 async function profile(t){
   const dir=await mkdtemp(path.join(os.tmpdir(),"gamehub-test-"));
@@ -107,6 +107,8 @@ test("vínculo automático exige candidato inequívoco e capas respeitam a orige
   assert.throws(()=>artworkURL("http://cdn2.steamgriddb.com/grid/abc.png"));
   assert.throws(()=>artworkURL("https://www.steamgriddb.com/api/v2/grids/game/1"));
   assert.equal(artworkURL("https://www.steamgriddb.com/api/v2/grids/game/1",{gridKey:true}),"https://www.steamgriddb.com/api/v2/grids/game/1");
+  assert.equal(artworkURL("https://shared.steamstatic.com/store_item_assets/steam/apps/499170/header.jpg"),"https://shared.steamstatic.com/store_item_assets/steam/apps/499170/header.jpg");
+  assert.equal(artworkURL("http://shared.akamai.steamstatic.com/a.jpg"),"https://shared.akamai.steamstatic.com/a.jpg");
 });
 test("SteamGridDB baixa capa via cdn2 e serve de fallback quando steamId não tem capa na Steam",async t=>{
   const {createCovers,cached}=require("../main/covers");
@@ -116,7 +118,7 @@ test("SteamGridDB baixa capa via cdn2 e serve de fallback quando steamId não te
   const calls=[];
   t.mock.method(global,"fetch",async url=>{
     calls.push(String(url));
-    if(url.startsWith("https://shared.cloudflare.steamstatic.com/"))return makeResp({},false);
+    if(url.startsWith("https://shared.steamstatic.com/"))return makeResp({},false);
     if(url.startsWith("https://www.steamgriddb.com/api/v2/search/autocomplete/"))return makeResp({data:[{id:42,name:"Portal"}]});
     if(url.startsWith("https://www.steamgriddb.com/api/v2/grids/game/42"))return makeResp({data:[{url:"https://cdn2.steamgriddb.com/grid/portal.png"}]});
     if(url.startsWith("https://www.steamgriddb.com/api/v2/grids/steam/620"))return makeResp({data:[{url:"https://cdn2.steamgriddb.com/grid/portal-steam.png"}]});
@@ -134,6 +136,51 @@ test("SteamGridDB baixa capa via cdn2 e serve de fallback quando steamId não te
   assert(calls.some(u=>u.startsWith("https://www.steamgriddb.com/api/v2/grids/steam/620")));
   assert(calls.some(u=>u==="https://cdn2.steamgriddb.com/grid/portal-steam.png"));
   assert(!calls.some(u=>u.includes("search/autocomplete/")));
+});
+test("publicImageURL, isPrivateIP e assertPublicHost bloqueiam endereços privados e inseguros",async()=>{
+  assert.equal(publicImageURL("https://example.org/cover.jpg"),"https://example.org/cover.jpg");
+  assert.equal(publicImageURL("http://example.org/cover.png"),"http://example.org/cover.png");
+  for(const ip of ["127.0.0.1","10.0.0.1","192.168.1.1","169.254.169.254","172.16.0.1","::1","fc00::1","fe80::1","::ffff:127.0.0.1"]){
+    assert.equal(isPrivateIP(ip),true,ip);
+  }
+  assert.equal(isPrivateIP("93.184.216.34"),false);
+  for(const bad of [
+    "http://localhost/a.png","https://127.0.0.1/a.png","https://10.0.0.1/a.png","https://192.168.1.1/a.png",
+    "https://169.254.169.254/latest/meta-data","https://172.16.0.1/a.png","https://[::1]/a.png",
+    "https://[fc00::1]/a.png","https://[fe80::1]/a.png","https://[::ffff:127.0.0.1]/a.png",
+    "https://example.org:8080/a.png","https://user:pass@example.org/a.png"
+  ]) assert.throws(()=>publicImageURL(bad),bad);
+  await assert.rejects(assertPublicHost("priv.example",async()=>[{address:"127.0.0.1"}]));
+  await assert.doesNotReject(assertPublicHost("pub.example",async()=>[{address:"93.184.216.34"}]));
+});
+test("covers descobre capa Steam com hash via IStoreBrowseService e aceita URL customizada pública",async t=>{
+  const {createCovers,cached}=require("../main/covers");
+  const dir=await profile(t);
+  const jpg=Buffer.from([0xff,0xd8,0xff,0xe0,0x00,0x10]);
+  const png=Buffer.from("89504e470d0a1a0a0000000d49484452","hex");
+  const makeResp=(body,bytes,ok=true)=>({ok,status:ok?200:404,headers:new Headers(),json:async()=>body,body:(async function*(){yield bytes;})()});
+  const hashedUrl="https://shared.steamstatic.com/store_item_assets/steam/apps/499170/e061e66565700812fd6e4ac87fe32cc6a4683827/library_capsule_2x.jpg?t=1797353099";
+  t.mock.method(global,"fetch",async url=>{
+    const href=String(url);
+    if(href.startsWith("https://api.steampowered.com/IStoreBrowseService/GetItems/v1/")){
+      return makeResp({response:{store_items:[{assets:{
+        asset_url_format:"steam/apps/499170/${FILENAME}?t=1797353099",
+        library_capsule_2x:"e061e66565700812fd6e4ac87fe32cc6a4683827/library_capsule_2x.jpg"
+      }}]}},jpg);
+    }
+    if(href===hashedUrl)return makeResp({},jpg);
+    if(href==="https://imagens.exemplo.test/capa.png")return makeResp({},png);
+    return makeResp({},jpg,false);
+  });
+  let resolved="93.184.216.34";
+  const covers=createCovers(dir,()=>"",()=>false,async()=>[],async()=>[{address:resolved}]);
+  const steamCover=await covers.search("Order of the Sinking Star",[],499170);
+  assert.match(steamCover,cached);assert(steamCover.endsWith(".jpg"));
+  await assert.rejects(covers.download("https://imagens.exemplo.test/capa.png"));
+  const custom=await covers.download("https://imagens.exemplo.test/capa.png",{allowCustom:true});
+  assert.match(custom,cached);assert(custom.endsWith(".png"));
+  resolved="127.0.0.1";
+  await assert.rejects(covers.download("https://imagens.exemplo.test/capa.png",{allowCustom:true}));
 });
 test("persistência reavalia jogado e preserva o manual após reabrir",async t=>{
   const dir=await profile(t),s=createStore(dir);await s.ready;

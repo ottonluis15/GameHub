@@ -72,7 +72,7 @@ async function coverWorker() {
       const game = gameById(id);
       emit("covers", { completed, total });
       let cover;
-      if (game.cover && !cached.test(game.cover)) cover = await covers.download(game.cover).catch(() => "");
+      if (game.cover && !cached.test(game.cover)) cover = await covers.download(game.cover, { allowCustom: true }).catch(() => "");
       if (!cover && game.storeCover) cover=await covers.remote(game.storeCover).catch(()=>"");
       if (!cover) cover = await covers.search(game.name, [], game.steamAppId,false,true);
       if (cover) {
@@ -150,7 +150,7 @@ function bind() {
     if (original?.exe !== exe && !selected.has(key)) throw Error("Escolha o executável pelo botão Selecionar.");
     const name = string(input.name, 512, true) || scan.suggest(exe);
     let cover = string(input.cover, 4096, true);
-    if (cover && !cached.test(cover) && cover !== original?.cover) cover = await covers.download(cover);
+    if (cover && !cached.test(cover) && cover !== original?.cover) cover = await covers.download(cover, { allowCustom: true });
     if (cached.test(cover)) await fs.access(path.join(dir, cover));
     await store.gamesChange(list => {
       if (exe && list.some(g => g.id !== id && g.exe && scan.pathKey(g.exe) === key)) throw Error("Esse executável já está na biblioteca.");
